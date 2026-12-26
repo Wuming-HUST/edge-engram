@@ -1,0 +1,133 @@
+{
+  "repo": "Eco-Tech/Qwen4-35B-A3B-w4a8c8",
+  "source": "https://modelscope.cn/api/v1/models/Eco-Tech/Qwen4-35B-A3B-w4a8c8/repo/files?Recursive=true&Revision=master",
+  "tensors": 127962,
+  "bytes_and_counts": {
+    "payload": 46683226104,
+    "l0_experts": 443547648,
+    "l0_mlp": 4222976,
+    "l0_linear_attn": 42369408,
+    "l0_attn_hyper_connection": 8470528,
+    "l0_mlp_hyper_connection": 8470528,
+    "scale": 2560057344,
+    "scale_parts": 128,
+    "weight": 20480458752,
+    "weight_parts": 128,
+    "non_table": 23642710008,
+    "l0_selected_once": 77394304
+  },
+  "files": [
+    {
+      "name": "quant_model_weights-00001-of-00014.safetensors",
+      "revision": "e15a849702193844ba0084989ab4c5fb34a55bab",
+      "listed_sha256": "d4a8e81d98a9c34c0408ad2aa9f13b9b800cdd9f90a9d1936e46097aa534851b",
+      "size": 3672542272,
+      "header_bytes": 2210560,
+      "tensors": 16035
+    },
+    {
+      "name": "quant_model_weights-00002-of-00014.safetensors",
+      "revision": "18c51c380328ca2e7f69a35e5f96b6f0ece11ffd",
+      "listed_sha256": "ea405c185971bbd8e24dc1484dee9475e1ad4e9f0679dce011fa3d0a399208ab",
+      "size": 2838968784,
+      "header_bytes": 2254000,
+      "tensors": 16367
+    },
+    {
+      "name": "quant_model_weights-00003-of-00014.safetensors",
+      "revision": "18c51c380328ca2e7f69a35e5f96b6f0ece11ffd",
+      "listed_sha256": "f09dfbe7ebf0a244d040186e693004453dfca9e8e4441d066e2639fbc421fb1e",
+      "size": 2742767328,
+      "header_bytes": 2231616,
+      "tensors": 16214
+    },
+    {
+      "name": "quant_model_weights-00004-of-00014.safetensors",
+      "revision": "18c51c380328ca2e7f69a35e5f96b6f0ece11ffd",
+      "listed_sha256": "37334e73820ef1f22c3a35bdca689b4b65e3551c09b7318a26e01e23edb7d821",
+      "size": 2681969568,
+      "header_bytes": 2224512,
+      "tensors": 16150
+    },
+    {
+      "name": "quant_model_weights-00005-of-00014.safetensors",
+      "revision": "6a86637144d94fbd2fe88c0114c3b544d430ce72",
+      "listed_sha256": "e8047f153fa9360ecd3dfceef9a4f56eaf27592b79462157756351b37ac68195",
+      "size": 3741621552,
+      "header_bytes": 2135920,
+      "tensors": 15462
+    },
+    {
+      "name": "quant_model_weights-00006-of-00014.safetensors",
+      "revision": "6a86637144d94fbd2fe88c0114c3b544d430ce72",
+      "listed_sha256": "6ce1fa165ade079aee1d83c98250bbdad331838ae29f062e6480d365813cedc0",
+      "size": 2688133560,
+      "header_bytes": 2213208,
+      "tensors": 16052
+    },
+    {
+      "name": "quant_model_weights-00007-of-00014.safetensors",
+      "revision": "6a86637144d94fbd2fe88c0114c3b544d430ce72",
+      "listed_sha256": "c800ace4a69d7f44176ec2d03d26c13e67816096f7fa7a05611ea656ac981617",
+      "size": 2690871392,
+      "header_bytes": 2136384,
+      "tensors": 15485
+    },
+    {
+      "name": "quant_model_weights-00008-of-00014.safetensors",
+      "revision": "3422fe9a44fd36ee361867d9f35d71df0a254683",
+      "listed_sha256": "ccf2d30687f4d8d6addec1711bcf6c9b0a1434fd1aa55a0dfe0d0736d8f99987",
+      "size": 2561381608,
+      "header_bytes": 2197864,
+      "tensors": 15932
+    },
+    {
+      "name": "quant_model_weights-00009-of-00014.safetensors",
+      "revision": "3422fe9a44fd36ee361867d9f35d71df0a254683",
+      "listed_sha256": "3d2ac9ffd4860799d4c1fd5e86a39607112be5219670540037774c921c217398",
+      "size": 4182159016,
+      "header_bytes": 8272,
+      "tensors": 55
+    },
+    {
+      "name": "quant_model_weights-00010-of-00014.safetensors",
+      "revision": "3422fe9a44fd36ee361867d9f35d71df0a254683",
+      "listed_sha256": "19b2ef3a2bfc4a6d7298ec3cfe276926a590e6586cb43e267abe8d07f0b7b0c4",
+      "size": 4140099928,
+      "header_bytes": 7192,
+      "tensors": 46
+    },
+    {
+      "name": "quant_model_weights-00011-of-00014.safetensors",
+      "revision": "424ff2082e5adfc127b76ddae3406a1f730b7087",
+      "listed_sha256": "3f3b3e1f0327de436a6bfc00b0a1dd134e0e52f2f7ea8f911d0ded7986f7b3fe",
+      "size": 4140099920,
+      "header_bytes": 7184,
+      "tensors": 46
+    },
+    {
+      "name": "quant_model_weights-00012-of-00014.safetensors",
+      "revision": "424ff2082e5adfc127b76ddae3406a1f730b7087",
+      "listed_sha256": "cb585a20de3540cf4accc608be78fbad93bdf8a9b14f216479c690328203990e",
+      "size": 4140099904,
+      "header_bytes": 7168,
+      "tensors": 46
+    },
+    {
+      "name": "quant_model_weights-00013-of-00014.safetensors",
+      "revision": "424ff2082e5adfc127b76ddae3406a1f730b7087",
+      "listed_sha256": "4035bcbaea17e9d538c1910408bfc699abc98ce0c172f6f43d31514e01480bab",
+      "size": 4140099904,
+      "header_bytes": 7168,
+      "tensors": 46
+    },
+    {
+      "name": "quant_model_weights-00014-of-00014.safetensors",
+      "revision": "411bb049e6cf1eedc82641e3451ff3a03e1bde6f",
+      "listed_sha256": "8b2b287a821ba5f2eeb35e807a46656abaea9d4029c1681536d47c76d6d67f83",
+      "size": 2340056456,
+      "header_bytes": 4040,
+      "tensors": 26
+    }
+  ]
+}

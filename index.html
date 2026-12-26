@@ -1,0 +1,703 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Engram 双线实验计划</title>
+<style>
+body{margin:auto;max-width:1100px;padding:0 4% 8%;font:16px/1.75 system-ui;color:#183347;background:#f6f9fa}
+nav{position:sticky;top:0;background:#153748;padding:13px;border-radius:0 0 10px 10px;display:flex;justify-content:space-evenly}nav a{color:white;text-decoration:none}section{scroll-margin-top:72px;margin-top:24px;padding:3%;background:white;border-radius:14px;overflow:auto}h1{font-size:1.7em;border-bottom:3px solid #128477}h2{color:#116e66;font-size:1.24em;margin-top:2em}a{color:#116e66}table{border-collapse:collapse;min-width:650px;width:100%;font-size:0.93em}th,td{padding:10px;border-bottom:1px solid #d8e4ea;text-align:left;vertical-align:top}th{background:#e6f3f2}li{margin:.6em 0}pre{padding:12px;overflow:auto;background:#edf3f5}code{overflow-wrap:anywhere}colgroup{display:none}
+</style><nav><a href="#README">总计划</a><a href="#capture">采集</a><a href="#profiling">映射</a><a href="#storage">存储</a><a href="#acceptance">验收</a></nav><section id="README"><h1>Engram 双线实验计划</h1>
+<p><strong>评审版 03 · Qwen4-35B-A3B-w4a8c8 · 仅改变 PLE
+的存储与读取路径</strong></p>
+<p>目标是确定在既定服务质量下，SSD
+直读是否足够、分层至少要保留多少内存，以及释放的空间能否提高持续吞吐。当前是执行计划，尚无设备实测结论。</p>
+<p><a href="#capture">线一采集操作单</a> · <a
+href="#profiling">计算映射协议</a> · <a
+href="#storage">线二存储操作单</a> · <a
+href="#acceptance">交接与验收</a></p>
+<h2>1　先定边界</h2>
+<ul>
+<li><strong>线一负责计算窗口和端到端。</strong>
+从推理端实测单步依赖，重建目标平台的可用时间，最后接入候选存储后端。首轮统一内存，次轮异构内存，两轮分别定基线。</li>
+<li><strong>线二负责存储。</strong> 暂把 SDM 作为前文内存层的代号。如果
+SDM 是独立介质，保留内存常驻对照，另外实测 SDM 单层和 SDM +
+SSD，容量、接口、带宽、持久化语义及访问开销单列。确认介质定义前不把 DDR
+测量结果归给 SDM。</li>
+<li>两线只使用内网现有工作负载，不新增选型或下载。主干精度、量化参数、Scale
+位置、KV 策略和调度固定。第一轮仅迁移只读 INT8 行，Scale
+合包属于后续单变量实验。</li>
+<li>机器配置、原始轨迹、服务地址、内部版本、设备日志及带绝对时间的结果留在内网。此目录只描述方法、公开模型结构及空白表头。建模使用符号变量，运行时在内网绑定参数。对外报告仅使用经审查的相对变化和匿名场景。</li>
+</ul>
+<h2>2　实施次序与交付</h2>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>线一 · 推理与建模</th>
+<th>线二 · 实测存储</th>
+<th>进入下一阶段的条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P0 联调</td>
+<td>冻结镜像、模型、推理配置和请求顺序。导出一批首块、续块、Decode
+的实际全局行号</td>
+<td>校验平铺表、分片映射、缓存旁路及输出槽位</td>
+<td>逐行字节、顺序与参考一致，跨块历史、EOS、跨请求隔离通过</td>
+</tr>
+<tr>
+<td>P1 并行测量</td>
+<td>无采集基线 → 时间线 → 读写和计算计数 → 短阶段独立回放</td>
+<td>驻留 → 纯 SSD →
+相同前端加缓存。保留冷、暖、域切换、混合排队样本</td>
+<td>两线同一 trace 能按组连接，失败与超时均有记录</td>
+</tr>
+<tr>
+<td>P2 相互校验</td>
+<td>代理机留出样本验证模型，给出每组目标窗口及误差区间</td>
+<td>按目标到达时刻定时回放，输出每组就绪延迟和资源开销</td>
+<td>确定直读是否入围、最小候选缓存及主要风险场景</td>
+</tr>
+<tr>
+<td>P3 端到端</td>
+<td>同图路径接入后端，时间注入检查等待位置，再用原生读取对照</td>
+<td>提供无缓存和候选缓存两组配置，复查实际块读、内存峰值和排队</td>
+<td>固定负载通过正确性、时延与吞吐检查，明确实机和模型的证据等级</td>
+</tr>
+<tr>
+<td>P4 资源再分配</td>
+<td>仅把净释放空间转给 KV 或其他业务，逐档提高到达率</td>
+<td>测缓存缩减、并发与后台读竞争</td>
+<td>报告最小缓存、净释放、最大持续完成吞吐及未通过场景</td>
+</tr>
+</tbody>
+</table>
+<p><strong>第一轮最小闭环</strong>　先用一个内网短请求和一个需要切块的长请求做单并发。覆盖首次访问、重复访问和逐步生成。先跑驻留、异步直读与一档缓存。能解释每次等待后再扫并发和容量。线二拿到
+P0 行号就可开展独立回放，无需等待线一建模完成。</p>
+<h2>3　软件栈与对照</h2>
+<table>
+<thead>
+<tr>
+<th>用途</th>
+<th>首选实现</th>
+<th>用途边界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>推理代理</td>
+<td>内网已跑通的 Ascend、CANN、torch_npu、vLLM-Ascend 与 W4A8C8</td>
+<td>沿用原部署复现。另建归因组关闭
+MTP、前缀复用，恢复生产配置后重新建立配对基线</td>
+</tr>
+<tr>
+<td>计算采集</td>
+<td>torch_npu Profiler、msprof、MindStudio、内存控制器 PMU</td>
+<td>分轮采时间线和带宽。限 AI Core 只作计算敏感性实验</td>
+</tr>
+<tr>
+<td>存储测量</td>
+<td>原生 Linux，C++ 对齐缓冲、pread/O_DIRECT 线程池，后续对照
+io_uring；块层跟踪、iostat、pidstat</td>
+<td>Python 工具仅校验地址、布局和流程，正式尾延迟由原生 reader 采集</td>
+</tr>
+<tr>
+<td>边端接入</td>
+<td>独立 reader 接口，llama.cpp 的 mmap 做可移植对照，参考 Strata
+的并发读取和行缓存</td>
+<td>选定目标运行时后复核发起点和消费点。跨框架不同权重格式的吞吐不作因果比较</td>
+</tr>
+</tbody>
+</table>
+<h3>推理基线</h3>
+<table>
+<thead>
+<tr>
+<th>编号</th>
+<th>唯一变化</th>
+<th>回答的问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A0</td>
+<td>内网原服务，使用既有常驻或 Host Offload 设置</td>
+<td>原有性能是否可复现</td>
+</tr>
+<tr>
+<td>A1</td>
+<td>归因设置，表在可访问的内存中常驻，原始 lookup</td>
+<td>归因组参考性能是多少</td>
+</tr>
+<tr>
+<td>A2</td>
+<td>切到统一 reader、槽位和等待机制，数据仍全部驻留</td>
+<td>接入本身的开销，A2 对 A1</td>
+</tr>
+<tr>
+<td>A3-IO</td>
+<td>同 A2，切换为无缓存 SSD 异步读取</td>
+<td>纯 SSD 的增量，比较 A2</td>
+</tr>
+<tr>
+<td>A4</td>
+<td>同 A3-IO，仅加受限内存缓存</td>
+<td>分层的增量，比较 A3-IO；最终对 A1 验收</td>
+</tr>
+</tbody>
+</table>
+<p>若目标预算无法全表常驻，保留充足内存下 A1
+为性能参照，并另列同预算下可运行的最佳对照。不得把容量超限记作零吞吐；A0
+与归因设置不同时不作直接成因归因。</p>
+<h2>4　线一如何得出时间窗口</h2>
+<ol type="1">
+<li><strong>标定共同边界。</strong> 当前 ID 首次可用记 t0。无 SSD
+阻塞时，第二层消费者排除取行依赖后的最早可执行时间记
+need。若原始算子融合反量化，统一到相同表示的消费点。Decode 计入设备到
+Host 可见延迟，不能假定整层都能用于 I/O。</li>
+<li><strong>分阶段采集。</strong>
+按请求、批次、rank、层和流拆分词嵌入、首层
+GDN、超连接、路由与专家、PLE、后续主干和采样。记录墙钟、实际操作量、读写字节、L2
+命中、通信与未覆盖空闲。详细命令见 <a
+href="#capture">采集操作单</a>。</li>
+<li><strong>重建目标关键路径。</strong>
+每段计算时间为操作量除以相应精度的持续算力。每个内存池分别计算 T_mem =
+(读字节 + 写字节) / (峰值带宽 × 利用率)。利用率扫
+100%、80%、60%，异构两池独立扫，并单列源读、跨池传输、目的写。只有能重叠的部分取最大值，其余按事件依赖串接。去除代理机特有通信，保留目标真实竞争。</li>
+<li><strong>校准再外推。</strong>
+用一部分请求拟合持续效率，留出不同会话复算代理机实测时间。逐阶段报告偏差、误差范围和缺失项。缓存命中、精度或访存不确定时输出上下界。统一内存和异构版本各自输出
+W = need − t0。</li>
+<li><strong>端到端回到线一。</strong>
+首块只能借实际提前量，续块用下一块行号可用至消费的区间，Decode
+只能从已知 token 发起。每个候选先在代理机做延迟注入验证，再做真实 SSD
+接入。若尚不能接入，结论只到独立实测与模型预测。</li>
+</ol>
+<h2>5　评审要决定什么</h2>
+<p>第一项是 SDM
+的实际介质与访问接口。第二项是内网业务已有的延迟上限、吞吐容差和资源预算。第三项是最终接入运行时能否在第一层前提交、第二层前才等待。前两项未定时可先产出窗口、服务曲线和缓存收益曲线，不提前声明无损。</p>
+</section><section id="capture"><h1>A3 采集操作单 ·
+把计算、访存与等待分开</h1>
+<p><a href="#README">总体方案</a> / <a href="#profiling">映射协议</a> /
+<a href="#storage">存储操作单</a></p>
+<p><strong>交付两个时间</strong>。① 同一批次从当前 ID
+就绪到第二层第一次需要行的墙钟窗口 W。② 不含 PLE
+的主干各段设备执行、独立计算需求及读写量。前者决定 SSD
+截止时间，后者用于重建目标窗口。两者都不能用整网耗时除以 40。</p>
+<h2
+id="1-按轮采始终保留同一批请求的-id-与边界">1　按轮采，始终保留同一批请求的
+ID 与边界</h2>
+<table>
+<thead>
+<tr>
+<th>轮次</th>
+<th>操作和输出</th>
+<th>检查</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R0 无采集</td>
+<td>TP2 固定镜像与权重，先复现原配置，再建 MTP
+关闭、前缀复用关闭的对照组。预热到图捕获完成。保存 token
+IDs、实际生成数、请求到达、逐 token
+返回、TTFT/TPOT、tok/s、峰值内存</td>
+<td>每轮相同调度形状、采样和输出长度。MTP
+无法关闭则单列验证批，不能混入单 token</td>
+</tr>
+<tr>
+<td>R1 时间线</td>
+<td>两 rank 采一小段纯 Decode，另采首块、续块及混批。保留
+trace_view.json、kernel_details.csv、communication.json、api_statistic.csv、step_trace_time
+和 worker 日志</td>
+<td>首轮无栈，另抓 1 个有栈片段定位。整图以设备 stream/task 及关联 ID
+为准</td>
+</tr>
+<tr>
+<td>R2 读写</td>
+<td>msprof 采设备 HBM 读、写和时间戳，另轮 task-based
+Memory、L2Cache。同步采进程 CPU、Host DDR、链路</td>
+<td>同设备无其他任务。每个指标记录计数域、单位和时间粒度，避免把 L2
+访问当 HBM</td>
+</tr>
+<tr>
+<td>R3 计算</td>
+<td>相同形状单独采
+ArithmeticUtilization、PipeUtilization，或本机支持的等价指标。分离
+Cube、Vector、标量、MTE 与通信</td>
+<td>从实际 kernel
+确认精度、矩阵尺寸、反量化和融合。各流水可重叠，不把占用率求和</td>
+</tr>
+<tr>
+<td>R4 单段回放</td>
+<td>首层 GDN、超连接、router/专家、PLE gather、反量化分别回放。按 R1 的
+shape、stride、dtype、有效专家和地址分布生成输入</td>
+<td>在热态和轮换大工作集下对照；独立回放和原图分别报告</td>
+</tr>
+<tr>
+<td>R5 无采集复验</td>
+<td>相同输入交替运行驻留和异步方案，测 CPU/DDR 争用、尾延迟与吞吐</td>
+<td>最终 SLA 不使用带 profiler 的延迟</td>
+</tr>
+</tbody>
+</table>
+<p>起步建议 BS 1/4/8，已有上下文 2K/32K，固定生成 256；Prefill 提示
+8K/32K，chunk 256/1024/4096。先做 BS1、2K 和 8K 首块，再扩展。计数轮重复
+3 次，定位轮只取短段。P99 用独立长跑，按请求聚类给置信区间；样本太少不报
+P99.9。</p>
+<h2>2　怎么抓</h2>
+<p>在内网已有的 A3 启动命令追加以下参数，使用每轮独立、各 worker
+可写的目录。保留已有模型配置，限制调试端口访问。以下按 <a
+href="https://docs.vllm.ai/projects/ascend/en/main/developer_guide/performance_and_debug/service_profiling_guide.html">vLLM-Ascend
+服务采集指南</a> 的接口；先核对内网版本。</p>
+<pre class="bash"><code>--profiler-config &#39;{&quot;profiler&quot;:&quot;torch&quot;,&quot;torch_profiler_dir&quot;:&quot;/data/prof/r1&quot;,&quot;torch_profiler_with_stack&quot;:false}&#39;</code></pre>
+<p>预热完成后在同一运行环境执行。下例是接口烟测，完整批次用固定回放程序替换
+curl，结果写到新目录。服务端 trace 位于上面的目录。</p>
+<pre class="bash"><code>export BASE_URL=http://127.0.0.1:8080
+MODEL=$(curl -fsS &quot;$BASE_URL/v1/models&quot; | python3 -c &#39;import sys,json;print(json.load(sys.stdin)[&quot;data&quot;][0][&quot;id&quot;])&#39;)
+bash tools/profile.sh r1-smoke curl -fsS &quot;$BASE_URL/v1/completions&quot; \
+  -H &#39;Content-Type: application/json&#39; \
+  -d &quot;{\&quot;model\&quot;:\&quot;$MODEL\&quot;,\&quot;prompt\&quot;:\&quot;Write a merge sort in Python\&quot;,\&quot;temperature\&quot;:0,\&quot;max_tokens\&quot;:32}&quot;</code></pre>
+<p>脚本记录设备、版本、存储和开始/结束状态，调用 POST
+/start_profile，退出时 POST /stop_profile。需要有栈片段时单独使用 POST
+/start_profile，JSON 为
+<code>{"profiler_kwargs":{"with_stack":true}}</code>，结束后 POST
+/stop_profile。确认两 rank 均输出且文件已落盘。不要与 msprof
+同时附加。</p>
+<p>R2/R3 先用 <code>npu-smi info</code> 定位每个 worker 在当前 PID
+命名空间中的 PID。仅需设备时间线时可用
+<code>msprof --dynamic=on --pid="$PID" --output="$OUT"</code>，交互输入
+start，运行固定请求，再 stop、quit。若该版本 attach 不支持指定
+PMU，使用启动式采集包住前台单段回放进程，不能假定 attach 默认有
+HBM。示例中 REPLAY
+是内网已准备的前台回放可执行文件，不是本项目提供的模型实现。</p>
+<pre class="bash"><code>msprof --help | grep -E &#39;hardware-mem|aic-metrics|aic-mode|ai-core|dynamic&#39;
+msprof --output=&quot;$OUT/hbm&quot; --sys-hardware-mem=on --sys-hardware-mem-freq=100 &quot;$REPLAY&quot;
+for metric in Memory L2Cache ArithmeticUtilization PipeUtilization; do
+  msprof --output=&quot;$OUT/$metric&quot; --ai-core=on --aic-mode=task-based --aic-metrics=&quot;$metric&quot; &quot;$REPLAY&quot;
+done</code></pre>
+<p>仅选本机 help 支持的指标和频率，若要求 --application
+则按本机帮助指定同一命令。保留 PROF_* 及导出的 DB/CSV。按 <a
+href="https://www.hiascend.com/en-sg/document/detail/en/mindstudio/2620/TITools/msProf/docs/en/user_guide/profile_data_file_references_db.md">MindStudio
+DB 字段说明</a> 核对 HBM 带宽方向、通道、时间基准和 B/s。可先用
+<code>sqlite3 "$DB" '.tables'</code> 和
+<code>sqlite3 "$DB" '.schema HBM'</code>
+检查版本。缺表、缺方向或权限不足一律留空。另开终端抓
+<code>pidstat -t -u -w -p "$PID" 1</code>、<code>iostat -x 1</code>、<code>vmstat 1</code>，Host
+DDR 使用本机内存控制器 PMU 的读写字节事件，先核对 perf list
+和每事件字节数。RSS、分配峰值、PCIe 吞吐均不能代替 DDR 流量。</p>
+<h2>3　在哪儿打点</h2>
+<table>
+<thead>
+<tr>
+<th>锚点</th>
+<th>记录内容</th>
+<th>对照算法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>t0</td>
+<td>设备生成当前 ID 的完成事件，Prefill 为输入可提交</td>
+<td>另记 Host 可见延迟，不能把 D2H 当空闲</td>
+</tr>
+<tr>
+<td>t1、t2</td>
+<td>设备首层首个任务开始、末个必要结果完成</td>
+<td>分别报 t2−t1 和分流任务并集，GDN、MoE 分开</td>
+</tr>
+<tr>
+<td>need</td>
+<td>无旁路等待时第 2 层取行或融合的最早可执行点</td>
+<td>在消费流 wait 之前记录事件，使用常驻组对齐相同消费语义</td>
+</tr>
+<tr>
+<td>submit、last、ready</td>
+<td>第一个缺失块提交、最后一个必要块完成、行槽可消费</td>
+<td>记录 hash、合并、gather、scale、跨池搬运。全命中也打点</td>
+</tr>
+<tr>
+<td>end</td>
+<td>该步最后一次必要同步或输出</td>
+<td>识别被转移到 step 开头或结尾的等待</td>
+</tr>
+</tbody>
+</table>
+<p>CPU 用单调时钟，设备用同流 event，跨时钟用 trace
+关联并记录误差；整图内部无法打点时在独立对照图标定，标明估算。Host range
+只覆盖提交，不代表执行。每条样本写 <a
+href="data/stages.csv">stages.csv</a>、<a
+href="data/lookups.csv">lookups.csv</a>，使用相同的
+run/request/step/rank/chunk 键。</p>
+<h2>4　由读写量复算窗口</h2>
+<ol type="1">
+<li>100 Hz 每 10 ms
+一点，不能切出短于采样周期的单层。让目标段连续回放至少 2 s，记录重复数
+N，剔除预热及不完整边界。读和写各按通道积分
+<code>Σ(BW_i × Δt_i)</code>，扣同长度空载后除
+N，负值说明噪声过大。区分全设备汇总和通道，避免重复。对比热态、轮换地址、整步总量；回放无法还原原图的部分标区间。</li>
+<li>每段列出 HBM 读/写 MB、L2 命中、Host 读/写、有效 GB/s、形状、实际
+ops、Cube/Vec 忙时和墙钟。TP2 分片合并一次、复制按目标映射，剥离
+HCCL。保留计算、通信、未重叠通信、空闲四项，使用时间区间并集。</li>
+<li>单算子用实际
+ops/可持续算力估算计算项，混合精度分开；目标缺对应低精度内核时给上下界。
+DDR 时间 µs = (读 MB+写 MB)×1000/(B_DDR×η_D)，HBM 分母改
+B_HBM×η_H。按依赖图求最长路径，只有独立资源才能取
+max。带宽利用率分别扫描 100/80/60%，两池独立，B 为对应池的峰值
+GB/s，仅在内网计算时传入。先做 A3 留出样本回推再换 SoC，不能把 A3 上的
+wall 时间直接当纯计算项。</li>
+<li>每 token 算
+W=need−t0，暴露=max(0,ready−need)。直接在成对样本上取分位；另报竞争导致的主干延长。若误差覆盖
+SSD 余量，标为尚不能判断。</li>
+</ol>
+</section><section id="profiling"><h1>A3 → SoC 的采集与换算协议</h1>
+<p><a href="#README">实验计划</a> · <a href="#capture">A3 采集操作单</a>
+· <a href="#storage">存储操作单</a></p>
+<p>目标是得到一条可回放的请求时间线。A3
+用于定位每段实际访存、计算、依赖和提交开销。限 AI Core
+只做计算敏感性测试，HBM 带宽不靠限核模拟，禁止按整段 A3
+耗时乘峰值比。</p>
+<h2>1　锁定运行条件</h2>
+<p>先记录 npu-smi info 与设备映射、每 rank 的
+CANN、驱动、torch_npu、vLLM 和 Ascend
+插件版本、模型文件哈希、启动参数、绑核/NUMA、图模式、SSD
+和文件系统。确认实际加载的 embedding 类、scale 位置、代码路径、TP
+分片和是否发生量化重排。官方 TP2、MTP3 作兼容性复现。归因组关闭 MTP
+和前缀复用，先验证能跑，再按同设置比较各方案。若必须开启
+MTP，单列每步候选数、接受数、废读和每输出 token 字节。</p>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>样本</th>
+<th>比较</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Decode</td>
+<td>BS=1，随后 4/8，短长上下文，固定生成长度</td>
+<td>每步 ID 可见到 PLE 消费，纯 Decode 与混批分开</td>
+</tr>
+<tr>
+<td>Prefill</td>
+<td>首块和稳态分开，chunk 256/1024/4096/8192，提示 8K/32K/128K</td>
+<td>真实 chunk 边界、去重、前块可借时间</td>
+</tr>
+<tr>
+<td>冷暖与争用</td>
+<td>代码、文档、对话，分离训练/验证会话</td>
+<td>单请求、连续批、同时 Prefill/Decode，控制 SSD 热态和页缓存</td>
+</tr>
+</tbody>
+</table>
+<h2>2　采集分轮，避免工具互扰</h2>
+<ol type="1">
+<li>无 profiler
+做固定负载基线，记录实际生成数、端到端指标、物理内存峰值及每次运行的请求顺序。再用
+torch_npu profiler 或 vLLM profile 接口抓两 rank 的 CPU/NPU 时间线，保留
+trace_view.json、kernel_details.csv、communication.json、api_statistic.csv、step_trace_time
+和版本日志。图回放用设备任务关联，必要时另采 eager
+定位，不能替代正式图数据。</li>
+<li>每个请求/步加关联 ID 和 Host range，配合设备事件标注
+id_device、id_host、hash_done、submit、last_complete、pack_done、transfer_done、slot_ready、layer0_start/end、need、consume、lookup_end。need
+是消费者排除数据依赖后最早可执行时间，优先在无等待对照或 wait
+前的同流事件取值。禁止用阻塞后的消费时间替代。设备与主机时钟做相关校准，保留原始时间和对齐残差。不要逐算子
+synchronize。</li>
+<li>CANN msprof 分轮采同一段，先查本机 msprof --help。按本机支持选择 AI
+Core Memory、L2Cache、算术利用率与设备 HBM 读写采样。参考 <a
+href="https://www.hiascend.com/doc_center/source/zh/canncommercial/81RC1/devaids/devtools/profiling/CANN%E5%95%86%E7%94%A8%E7%89%88%208.1.RC1%20%E6%80%A7%E8%83%BD%E8%B0%83%E4%BC%98%E5%B7%A5%E5%85%B7%E7%94%A8%E6%88%B7%E6%8C%87%E5%8D%97%2001.pdf">Ascend
+性能调优指南</a>。记录每列计数域、单位和采样周期。AI Core↔︎L2、HBM
+控制器、分配量和模型静态字节分别存放。缺 HBM 计数就标
+unknown，不用分配量或 L2
+流量冒充。低频系统采样无法切出百微秒层，独占设备重复回放同形状层组，测空载、冷热
+L2 和完整步交叉校验，给出区间。</li>
+<li>Host 侧另采 CPU 核秒、内存控制器读写、UVA/PCIe、SSD
+块层提交完成、QD、实际字节、页缓存和 swap。A3 HBM 看不到全部 Host
+访问。统一内存中去掉 A3 专属拷贝，再按真实
+DMA、取行、回填和消费者访问补入。异构版按源读、链路、目的写分别记录。</li>
+<li>没有 SSD 后端也可先导出真实行号和截止时间，在 Linux
+对相同物理布局做时间驱动回放。分阶段从常驻、同步冷读、异步批读、块合并、缓存到跨块预取。保留
+miss
+分组和最后一个完成事件。先测模拟等待的注入敏感性，再比接入后的原生等待。独立回放不能证明端到端性能。</li>
+</ol>
+<h2>3　分段归因</h2>
+<table>
+<thead>
+<tr>
+<th>段</th>
+<th>关心的实际数据</th>
+<th>映射到 SoC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ID → 旁路启动</td>
+<td>采样完成、D2H、CPU 排队、hash、地址去重</td>
+<td>8 核含 SMT 条件下测开销，留出推理调度线程</td>
+</tr>
+<tr>
+<td>第 1 层 GDN</td>
+<td>各投影、卷积、递归状态和激活读写</td>
+<td>Cube、Vec、DDR/HBM 分开</td>
+</tr>
+<tr>
+<td>第 1 层其余</td>
+<td>超连接、门控、选中专家、共享路径、合并</td>
+<td>保留依赖和共享权重重用</td>
+</tr>
+<tr>
+<td>PLE 旁路</td>
+<td>code/scale 命中、块读、拷贝、解包、反量化</td>
+<td>整批最晚就绪，分离 NPU 与 CPU 开销</td>
+</tr>
+<tr>
+<td>第 2 层入口</td>
+<td>首个真实消费者、等待、融合</td>
+<td>检查等待是否移到整图入口</td>
+</tr>
+<tr>
+<td>其余主干至采样</td>
+<td>实际墙钟和总流量</td>
+<td>仅用于下个 chunk 窗口、整体吞吐与争用</td>
+</tr>
+</tbody>
+</table>
+<p>按 phase/rank/step 切分，分别报告 Computing、Communication、未重叠
+Communication 和 Free。Free 用窗口减计算与通信并集。TP2 跨 rank
+时间取依赖最长路径，不能把耗时相加。字节按分片求和、复制按目标实际份数保留，剥离
+TP 专用通信和中间拷贝。整图回放不依赖 Python 层名。对照开关 profiler
+的扰动，最终性能用无 profiler 样本。</p>
+<h2>4　从字节推到时间</h2>
+<ul>
+<li>计数器有字节则直接用，带宽采样按时间积分。GB/s × µs = 1000
+B。区间平均有效带宽 = (读 B + 写 B) / 墙钟 µs /
+1000。避免跨流重复累加同一系统采样。把每段原始 A3
+流量和映射后的目标流量并排保留。</li>
+<li>每段 j 计算 DDR 时间 = (读写字节)/(1000 × B_DDR × ηD) µs，HBM 分母为
+1000 × B_HBM × ηH。η 独立扫
+1/0.8/0.6。有效带宽若已含背景争用就不再扣一次。显式并发模型按时间片约束各流读写之和，分别跑驻留和
+SSD 方案。</li>
+<li>计算时间按真实内核、运算数和可持续算力推导。W4A8C8
+描述存储和量化组合，不能直接代入 FP4 峰值；目标 INT8 峰值未知。先分离
+Cube、Vec、CPU 和链路，报告计算时间敏感性。A3
+限核组复核算法、任务数、频率和访存有无变化。</li>
+<li>单段可重叠资源先取 max，再与串行情形对照。按图依赖递推
+finish(j)=max(前驱完成时间、资源可用时间)+段时长。无需旁路数据时的消费者到达时刻给出
+need。Prefill 用实际前块区间，不以整网平均除 40。</li>
+<li>同步输出每样本
+W、ready、need、exposed、主干争用增量、端到端差值。对最短窗口、冷首块和尾部优先归因。先用
+A3 的有效带宽在留出样本回推 A3，自校验后再换 SoC
+参数。误差大于业务容差时，只给条件区间，不宣称无损。</li>
+</ul>
+<p>建议保留 <a href="data/stages.csv">阶段表头</a> 和 <a
+href="data/lookups.csv">查表表头</a>。空白表示待采，不能填零。以同一
+request、step、rank 和相位关联时间线。最终用无 profiler
+的交替对照和独立会话重复验证。</p>
+</section><section id="storage"><h1>线二 · SDM 与 SSD
+分层实验操作单</h1>
+<p><a href="#README">总计划</a> · <a
+href="#acceptance">交接与验收</a></p>
+<h2>S0 准备同一份数据</h2>
+<p>从线一拿到全局行号、顺序、阶段、到达间隔、chunk
+和批边界。优先记录实际 embedding 输入；若只能由 token
+重算，先与内网实现逐行对齐。TP 局部行号恢复为全局地址，不能把两个 rank
+的重复行算成两次目标请求。每次访问保留有序重复行，物理去重后按原序复制回槽。</p>
+<p>W4A8C8 当前参考布局为每 token 16 行，每行 INT8 code 128 B，另有 FP32
+scale 16 B。首轮 scale 常驻。采用 <a href="tools/pack.py">pack.py</a>
+按数字分片序提取，检查表长度、对齐、首尾行、分片边界、随机抽样字节与原表一致。4
+KiB 对齐布局每块 32 行，块号为 floor(row_id /
+32)，先核对本机直读对齐。禁用稀疏文件、全零占位及读失败自动补零。用实际分配块和块层读验证。</p>
+<h2>S1 定义对照和归因顺序</h2>
+<table>
+<thead>
+<tr>
+<th>组别</th>
+<th>数据源与策略</th>
+<th>需要确认</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S0</td>
+<td>内存常驻，相同行号、输出布局与排序</td>
+<td>数据正确性和 reader 固有开销</td>
+</tr>
+<tr>
+<td>S1</td>
+<td>SSD mmap，普通页缓存</td>
+<td>记录实际驻留、缺页、块读；只能作为 OS 策略对照</td>
+</tr>
+<tr>
+<td>S2</td>
+<td>SSD Direct，零用户缓存，组内去重，同步逐块</td>
+<td>冷读代价与读放大</td>
+</tr>
+<tr>
+<td>S3</td>
+<td>同 S2，独立线程并行提交</td>
+<td>零缓存主基线，直接对应 A3-IO</td>
+</tr>
+<tr>
+<td>S4</td>
+<td>同 S3，加固定容量行缓存</td>
+<td>判断最小有效缓存，对应 A4</td>
+</tr>
+<tr>
+<td>S5</td>
+<td>与 S4 相同总内存上限，缓存整块</td>
+<td>验证空间局部性是否抵消无效驻留</td>
+</tr>
+<tr>
+<td>S6</td>
+<td>仅当 SDM 是独立介质，增加 SDM 常驻及 SDM 缓存 + SSD</td>
+<td>分别计入设备队列、访问路径、搬运和容量，避免混入主存收益</td>
+</tr>
+</tbody>
+</table>
+<p>改变提交机制、重排布局、预取深度、缓存策略时一次只改一项。Direct
+必须确认实际打开方式和对齐；若不支持，标记不可用，不能悄悄退回
+buffered。任何隐式 row cache、页缓存或全表副本都需单列。</p>
+<h2>S2 先服务曲线，再定时回放</h2>
+<ol type="1">
+<li><strong>孤立测量。</strong> 以单组 1、2、4、8、16
+个不同冷块测最后一块完成时间，分别扫并发提交数和实际
+QD。加全中组测查索引开销。先禁用用户缓存再开启；物理块数按合并后统计。</li>
+<li><strong>真实请求顺序。</strong> 分首块、续块、Decode
+与混批。保留请求间隔、突发、前缀复用及域切换。按计划到达时间入队，上一组尚未完成时继续记录积压，禁止用闭环逐组等待掩盖排队。自回归同请求依赖在端到端阶段恢复。</li>
+<li><strong>冷热分组。</strong>
+新进程空行缓存、请求内复用、跨请求保温、工作集切换、长空闲后首组、持续压力下热降速。区分历史首次访问、已被淘汰、OS
+缺页和设备唤醒。Direct 仅绕过页缓存。不要在共享机器全局清页缓存。</li>
+<li><strong>缓存扫描。</strong> 从零开始，按可借内存预算的
+1/8、1/4、1/2、全部扫描，首次达标区间再二分，复测相邻档。先
+LRU，再比较固定热点。训练和验证按会话隔离，禁止用未来访问预热。实测索引与缓存合计物理占用。</li>
+<li><strong>背景争用。</strong> 同一 trace 分别在 SSD 独占、Prefill 与
+Decode 混合、同时存在主干等效内存压力时回放。看队列、内存控制器和 CPU
+占用，确保加速旁路没有拖慢主干。</li>
+</ol>
+<h2>S3 记录与交付</h2>
+<ul>
+<li>请求级记录计划到达、实际入队、hash
+完成、首次提交、最后必要块完成、回填、槽位就绪。P50/P95/P99
+分别统计整组和单块，单列最长连续超窗、冷组占比、队列等待、短读、超时与取消。全命中组保留并明确无磁盘时间戳。</li>
+<li>资源级记录行命中、token
+全中、唯一块数、逻辑字节、块层读字节、IOPS、QD、CPU
+核秒、内存控制器读写、页缓存、锁页和实际峰值。应用提交放大与块层放大分列，分母统一为本组原始有效
+code 字节。</li>
+<li>输出 <a
+href="data/join.csv">每组记录</a>，对每个缓存档保留原始分布。S3 和 S4
+使用相同定位、打包、目标缓冲与完成语义。交付最小达标候选和相邻更小档，若直读已通过仍留一档缓存对照。</li>
+</ul>
+<p><a href="tools/replay.py">replay.py</a>
+可做表布局和顺序回放验证。它是 Python
+同步逐组原型，不提供正式定时注入、完整块层统计或原生端到端证据。正式测量需实现或接入原生
+reader。建议接口为 submit(group_id, ordered_rows, slot,
+deadline)、poll(ticket)、wait(ticket)、release(slot)，槽位带代次，取消后也须等待在途
+I/O 安全结束。</p>
+</section><section id="acceptance"><h1>合流 · 从两条测量线得出结论</h1>
+<p><a href="#README">总计划</a> · <a href="data/stages.csv">阶段表</a> ·
+<a href="data/lookups.csv">查表明细</a> · <a
+href="data/join.csv">配对表</a> · <a
+href="data/verdict.csv">验收表</a></p>
+<h2>1　统一时序和样本</h2>
+<p>按 trace_id、request_id、phase、step、chunk、group_id
+标识同一逻辑消费组。group_id 在 P0
+生成，绑定有序行号和消费边界；重放保留 ID。rank
+明细先归并，按实际消费者取最后一个必要分片。每个场景和实验臂内检查键唯一及匹配率，缺失、重复、取消、失败留记录。不同切块、不同随机输出或调度发生改变时重新标定，不能强制逐
+token 连接。</p>
+<p>线一提供窗口和旁路最早可提交时刻；线二提供从 reader
+入队到可交付行槽的持续时间。跨设备、跨轮次只连接相对时长，禁止直接相减绝对时间戳。每个时间段只归一方。</p>
+<table>
+<thead>
+<tr>
+<th>量</th>
+<th>定义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>W</td>
+<td>从 t0 至无阻塞消费者 need 的时长，给出低、中、高三值</td>
+</tr>
+<tr>
+<td>F</td>
+<td>从 t0 到 reader 入队，含 ID 可见、hash 和提交前准备</td>
+</tr>
+<tr>
+<td>L</td>
+<td>入队至行槽可交付，含排队、查缓存、SSD、回填与重排</td>
+</tr>
+<tr>
+<td>X</td>
+<td>从行槽到消费表示的剩余传输或转换，已在 L 内完成的部分不再计</td>
+</tr>
+<tr>
+<td>R</td>
+<td>串行时 R = F + L +
+X。有重叠时按事件依赖或同钟实测的就绪时间重算</td>
+</tr>
+<tr>
+<td>E</td>
+<td>暴露等待 = max(0, R − W)。全命中仍计算 F、L、X</td>
+</tr>
+</tbody>
+</table>
+<p>分别求每组 E，再汇总超窗率、P50/P95/P99 和持续超窗长度。不相加各段
+P99。R
+落在窗口误差带内则本组结论不确定。多组并行时按消费依赖求关键路径，不把组等待直接相加。Prefill
+首块单列 TTFT；续块看稳定处理速率与队列漂移；Decode 看逐步时延和用户可见
+token 间隔。</p>
+<h2>2　端到端验证顺序</h2>
+<ol type="1">
+<li><strong>正确性。</strong>
+对齐逐行原始字节、反量化后的表示和输出顺序，覆盖首尾行、重复行、请求切换、取消和槽位复用。核对固定输入的模型输出；原路径存在数值波动时先建立重复运行误差。错误、静默回退或错用上一代槽位直接停止。</li>
+<li><strong>等待注入。</strong> 先在 A2 的预定完成事件注入相对 t0
+的就绪延迟，短于、接近和长于窗口各一档。禁止在主线程整步
+sleep。检查等待随超窗增长，确认没有提前同步。该轮只验证依赖与敏感性。</li>
+<li><strong>原生接入。</strong> 按 A1→A2→A3-IO→A4 逐项归因。Decode 在 ID
+可用时发起，续块用双缓冲，在对应消费者才等待。对照完整
+trace，报告主干自身延长、排队、等待转移及端到端净差。关闭采集后按 AB/BA
+交替重复；恢复原服务设置再与 A0 对照。</li>
+<li><strong>容量转吞吐。</strong> 净释放 = 常驻组峰值物理占用 −
+分层组峰值物理占用。同口径计索引、固定页、系统页缓存、双缓冲和副本，避免共享页重复。异构池分开报，不能把迁往另一池记为
+SSD 收益。按实际 KV block
+增量重新分配，再扫到达率直至延迟、错误率或稳定性越界。记录满足约束的最高持续完成
+token/s、请求/s、积压斜率和失败率。</li>
+</ol>
+<h2>3　决策表</h2>
+<p>优先用内网已有 SLA。若暂缺，建议评审时选择等效容差，先以 5% 排查、1%
+挑战，均不视作已批准标准。固定负载时延增幅 = 候选/基线 − 1，吞吐降幅 = 1
+− 候选/基线。按场景独立报告配对差异及按会话重采样的 95%
+置信区间，损失上界超容差、样本不足或模型误差覆盖收益均不得宣称无损。</p>
+<table>
+<thead>
+<tr>
+<th>观察</th>
+<th>推荐结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S3 直读在冷暖、混批下均通过，原生端到端达标</td>
+<td>优先零用户缓存，同时报告缓存是否还能提升持续吞吐</td>
+</tr>
+<tr>
+<td>直读超窗，S4 降低超窗且端到端通过</td>
+<td>推荐达到约束的最小实测缓存，列下一小档失败原因</td>
+</tr>
+<tr>
+<td>缓存仅降低平均 IOPS，首次冷组仍超窗</td>
+<td>容量增加暂不成立，先改提交提前量、队列优先级或布局</td>
+</tr>
+<tr>
+<td>行已就绪，端到端仍恶化</td>
+<td>检查主干带宽竞争、同步和 CPU 排队，不归因于 SSD 单读</td>
+</tr>
+<tr>
+<td>释放空间但最大稳定吞吐不增</td>
+<td>报告容量收益，吞吐收益未证实</td>
+</tr>
+<tr>
+<td>没有真实设备、仅注入或模型外推</td>
+<td>标注对应证据等级，保留目标原生复验项</td>
+</tr>
+</tbody>
+</table>
+<p>每条结论标明代理实测、存储实测、模型推导、代理端到端或目标端到端。若结果互相矛盾，按阶段定位后重测，不用平均数覆盖失败场景。</p>
+</section></html>

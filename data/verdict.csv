@@ -1,0 +1,1 @@
+scenario,arm,baseline,evidence,valid_groups,failed_groups,late_fraction,exposed_p99_us,ttft_p99_ms,tpot_p99_ms,output_tokens_s,requests_s,queue_slope,peak_host_bytes,peak_device_bytes,net_freed_bytes,loss_upper95,decision,reason
