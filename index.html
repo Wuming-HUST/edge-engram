@@ -1,16 +1,91 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Engram 双线实验计划</title>
 <style>
 body{margin:auto;max-width:1100px;padding:0 4% 8%;font:16px/1.75 system-ui;color:#183347;background:#f6f9fa}
-nav{position:sticky;top:0;background:#153748;padding:13px;border-radius:0 0 10px 10px;display:flex;justify-content:space-evenly}nav a{color:white;text-decoration:none}section{scroll-margin-top:72px;margin-top:24px;padding:3%;background:white;border-radius:14px;overflow:auto}h1{font-size:1.7em;border-bottom:3px solid #128477}h2{color:#116e66;font-size:1.24em;margin-top:2em}a{color:#116e66}table{border-collapse:collapse;min-width:650px;width:100%;font-size:0.93em}th,td{padding:10px;border-bottom:1px solid #d8e4ea;text-align:left;vertical-align:top}th{background:#e6f3f2}li{margin:.6em 0}pre{padding:12px;overflow:auto;background:#edf3f5}code{overflow-wrap:anywhere}colgroup{display:none}
-</style><nav><a href="#README">总计划</a><a href="#capture">采集</a><a href="#profiling">映射</a><a href="#storage">存储</a><a href="#acceptance">验收</a></nav><section id="README"><h1>Engram 双线实验计划</h1>
-<p><strong>评审版 03 · Qwen4-35B-A3B-w4a8c8 · 仅改变 PLE
+nav{position:sticky;top:0;background:#153748;padding:13px;border-radius:0 0 10px 10px;display:flex;justify-content:space-evenly;flex-wrap:wrap;gap:6px}nav a{color:white;text-decoration:none}section{scroll-margin-top:72px;margin-top:24px;padding:3%;background:white;border-radius:14px;overflow:auto}h1{font-size:1.7em;border-bottom:3px solid #128477}h2{color:#116e66;font-size:1.24em;margin-top:2em}a{color:#116e66}table{border-collapse:collapse;min-width:650px;width:100%;font-size:0.93em}th,td{padding:10px;border-bottom:1px solid #d8e4ea;text-align:left;vertical-align:top}th{background:#e6f3f2}li{margin:.6em 0}pre{padding:12px;overflow:auto;background:#edf3f5}code{overflow-wrap:anywhere}colgroup{display:none}
+</style><nav><a href="#README">总计划</a><a href="#next">执行</a><a href="#capture">采集</a><a href="#profiling">映射</a><a href="#storage">存储</a><a href="#acceptance">验收</a></nav><section id="README"><h1>Engram 双线实验计划</h1>
+<p><strong>执行版 04 · Qwen4-35B-A3B-w4a8c8 · 仅改变 PLE
 的存储与读取路径</strong></p>
 <p>目标是确定在既定服务质量下，SSD
-直读是否足够、分层至少要保留多少内存，以及释放的空间能否提高持续吞吐。当前是执行计划，尚无设备实测结论。</p>
-<p><a href="#capture">线一采集操作单</a> · <a
-href="#profiling">计算映射协议</a> · <a
-href="#storage">线二存储操作单</a> · <a
-href="#acceptance">交接与验收</a></p>
+直读是否足够、分层至少要保留多少内存，以及释放的空间能否提高持续吞吐。首轮已取得原服务基线和存储原型数据。纯
+SSD 是否达标、最小 DRAM 容量和目标 SoC 收益仍待验证。</p>
+<p><strong><a href="#next">下一轮逐项执行单</a></strong> · <a
+href="#capture">线一采集</a> · <a href="#profiling">计算映射</a> · <a
+href="#storage">线二存储</a> · <a href="#acceptance">交接与验收</a> · <a
+href="benchmark.md">既有地址实验</a></p>
+<h2>首轮进度 · 2026-12-27</h2>
+<p>以下为实验方提交的汇总记录，基于仓库版本 <code>f4fdb12</code>
+复核口径。原始日志留在内网。阶段 P 表示里程碑，R 表示采集轮次，A
+表示推理配置，S 表示存储配置，E 表示下一轮任务。</p>
+<table>
+<thead>
+<tr>
+<th>原计划</th>
+<th>状态</th>
+<th>已经取得的证据</th>
+<th>缺口与接续任务</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P0 数据与联调</td>
+<td>部分完成</td>
+<td>已有平铺 Code 表、真实 Token 和公式模拟轨迹，完成直接读流程探索</td>
+<td>实际全局行号、分片、字节、历史和槽位未验收。执行 E1</td>
+</tr>
+<tr>
+<td>P1 / R0 / A0</td>
+<td>原服务子项完成</td>
+<td>8 个提示 × 3 轮 × 冷暖两相，共 48 次，均生成 256
+Token。前缀命中后平均服务端 TTFT 降约 92%，客户端总时延仅降约
+11%，Decode 均值接近</td>
+<td>长输入计时残差待 E0 解释。峰值物理内存、A1
+无采集基线待补。前缀冷暖仅指 KV 命名空间</td>
+</tr>
+<tr>
+<td>P1 / R1–R4</td>
+<td>未开展</td>
+<td>已核对原服务采集接口不可用</td>
+<td>独立实验环境采两 rank 时间线 E2，计数与单段校准 E6</td>
+</tr>
+<tr>
+<td>P1 / S 系列</td>
+<td>仅原型</td>
+<td>同步 Python 直接读在固定顺序下加 128 MB 行缓存后，应用块读减少约
+32.5%，墙钟减少约 12.9%。首请求 16 MB 及以上各档块数相同</td>
+<td>缺 S0 常驻、S3/S4 原生定时回放和块层证据。执行 E3、E4、E5</td>
+</tr>
+<tr>
+<td>边端运行时对照</td>
+<td>初轮完成</td>
+<td>固定 GGUF 的 CPU 短测，lazy on/auto 相对 off 峰值 RSS 低约
+19.6%，吞吐方向不稳定</td>
+<td>独立支线 L1 补稳态驻留、回收和实际读盘</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>未开展</td>
+<td>只有方法和空表</td>
+<td>E5 先筛代理机，再用 E6 校准后的目标窗口重新定时回放</td>
+</tr>
+<tr>
+<td>P3 / R5</td>
+<td>未开展</td>
+<td>尚未接入统一 reader</td>
+<td>E7 先验 A2 接入与时间注入，再验 A3-IO、A4，恢复原配置复测</td>
+</tr>
+<tr>
+<td>P4</td>
+<td>未开展</td>
+<td>暂无物理净释放和业务吞吐证据</td>
+<td>E8 只把实测净释放重新分配，复测稳态</td>
+</tr>
+</tbody>
+</table>
+<p><strong>本轮交付优先级</strong>　有现成数据先做 E0 和 E4，离线开发
+E3。取得独立窗口后先完成 E1、E2，再按相同消费组做
+E5。首份评审表要能回答首块、续块、Decode
+各自晚了多少、为何晚、哪一档缓存值得上机。P0
+尚未通过，提前开展的探索不能替代验收。</p>
 <h2>1　先定边界</h2>
 <ul>
 <li><strong>线一负责计算窗口和端到端。</strong>
@@ -22,7 +97,7 @@ SSD，容量、接口、带宽、持久化语义及访问开销单列。确认�
 <li>两线只使用内网现有工作负载，不新增选型或下载。主干精度、量化参数、Scale
 位置、KV 策略和调度固定。第一轮仅迁移只读 INT8 行，Scale
 合包属于后续单变量实验。</li>
-<li>机器配置、原始轨迹、服务地址、内部版本、设备日志及带绝对时间的结果留在内网。此目录只描述方法、公开模型结构及空白表头。建模使用符号变量，运行时在内网绑定参数。对外报告仅使用经审查的相对变化和匿名场景。</li>
+<li>机器配置、原始轨迹、服务地址、内部版本、设备日志及带绝对时间的结果留在内网。仓库保留方法、公开模型结构、匿名进度、工具和空白表头。建模使用符号变量，运行时在内网绑定参数。对外报告仅使用经审查的相对变化和匿名场景。</li>
 </ul>
 <h2>2　实施次序与交付</h2>
 <table>
@@ -172,6 +247,571 @@ W = need − t0。</li>
 <h2>5　评审要决定什么</h2>
 <p>第一项是 SDM
 的实际介质与访问接口。第二项是内网业务已有的延迟上限、吞吐容差和资源预算。第三项是最终接入运行时能否在第一层前提交、第二层前才等待。前两项未定时可先产出窗口、服务曲线和缓存收益曲线，不提前声明无损。</p>
+</section><section id="next"><h1>下一轮执行单 · SSD 能否赶上
+PLE 消费</h1>
+<p><a href="#README">进度与基线</a> · <a href="#capture">设备打点</a> ·
+<a href="#profiling">SoC 映射</a> · <a href="#storage">存储对照</a> · <a
+href="#acceptance">最终验收</a></p>
+<p><strong>第一次评审只做一个决策</strong>　首块、续块和逐步生成分别适合直接读、加缓存，还是先改提交时机？先交逐组窗口与就绪对照，保留没赶上的组。第二次评审再确定可上线配置及净释放。公开仓库只同步匿名进度，以下文件均在内网独立运行目录生成。</p>
+<h2>0　执行顺序与可复现条件</h2>
+<table>
+<thead>
+<tr>
+<th>时机</th>
+<th>先做什么</th>
+<th>可以并行做什么</th>
+<th>结束条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>无设备窗口</td>
+<td>E0 用旧记录拆计时，E4 用原轨迹复算</td>
+<td>E3 开发原生 reader、合成校验、已获准的独立盘测试</td>
+<td>交计时缺口表、复用来源表及单组服务曲线。合成组与模拟轨迹标明来源</td>
+</tr>
+<tr>
+<td>第一次独立窗口</td>
+<td>E1 冻结 A1，先无采集再抓真实行号</td>
+<td>E2 短段时间线。存储侧拿到匹配行号立即重跑 E4、E3</td>
+<td>至少一条单块和一条多块请求，三阶段均能逐组追溯，正确性通过</td>
+</tr>
+<tr>
+<td>第一次评审</td>
+<td>E5 用代理窗口定时回放</td>
+<td>E6 采集计数、留出验证、换目标时间轴后重跑 E5</td>
+<td>分场景给出直读、缓存和不确定组，定位最早超窗环节</td>
+</tr>
+<tr>
+<td>第二次独立窗口</td>
+<td>E7 同图接入与交替复验</td>
+<td>L1 独立 GGUF 对照，避开同机资源争用</td>
+<td>通过正确性和固定负载验收才进入
+E8。若环境窗口不够，分次运行并重建基线</td>
+</tr>
+<tr>
+<td>资源验收</td>
+<td>E8 物理净释放、KV 扩容、持续吞吐</td>
+<td>恢复既有服务策略并复查</td>
+<td>给出最小已验证缓存、相邻档、适用范围及失败条件</td>
+</tr>
+</tbody>
+</table>
+<h3>固定条件</h3>
+<ul>
+<li><strong>服务隔离。</strong> A0
+保留现有参数。无维护窗口时只分析留存数据和已允许的请求，禁止为采集重启、附加工具、清全局缓存或更改共享机器设置。A1
+用独立实例或已安排的维护窗口，记录原配置、退出时恢复并复查健康与短请求。采集和正式计时分进程或分轮。</li>
+<li><strong>工作负载。</strong> 仅复用内部已有输入。先
+BS1，固定采样、模板、输出 256、同一套权重与
+Scale、TP/EP、图模式、调度预算、线程亲和和内存策略。单块短样例优先约
+2K，多块样例优先约 8K～32K。没有合适长度时从已有输入截取并冻结 token
+序列，重新标记派生用例。以实际调度边界分组，不能把批 token 上限当实际
+chunk。先固定一个能产生续块的配置，随后一次只改一个变量。</li>
+<li><strong>重复与留出。</strong> 预热至图捕获完成。定位轮建议 3
+次，筛查每场景先做 5 对独立交替
+AB/BA，报告每对差值。正式评估按会话分训练、调参与留出集，同源截断、重复和冷暖对归入同组。沿用
+8
+条只做探索，不将重复当新会话。尾部按负载桶长跑，参考每桶至少一万组再评估
+P99，同时核对独立会话数和区间宽度。</li>
+<li><strong>每轮归档。</strong> <code>manifest.json</code>
+记录编号、父基线、代码和权重摘要、模型及运行栈版本、启动差异、设备映射、核与
+NUMA、存储型号和文件系统、图模式、采集开关、负载顺序、随机种子、预热、预算和温度。保留原始输出、派生脚本、退出码、失败原因和结果摘要。按
+<code>run/arm/scenario/repeat</code> 分目录，重跑新建目录。归档含
+token、地址或协议日志时仅留内网。</li>
+<li><strong>单位。</strong> 原始时间戳用 ns，跨表相对时间用 µs。容量区分
+MB 与 MiB。逻辑行缓存按十进制 MB 计有效
+Code，验收按实测物理字节。设备计数缺失留空。只有实际确认无读才填零。</li>
+<li><strong>证据。</strong>
+每条结果写明代理实测、地址模拟、原生存储实测、定时回放、模型推导、代理端到端或目标端到端。A3
+设备与 A3-IO 实验臂分开命名。保持 Qwen4 PLE 16
+行语义，不复用其他模型的查表层号和分片假设。</li>
+</ul>
+<h2>E0　定位长输入的计时残差</h2>
+<p><strong>目的。</strong>
+检验前端或客户端额外时间会不会掩盖引擎退化。此项阻止使用有问题的端到端口径验收，不阻塞
+E1–E5。</p>
+<ol type="1">
+<li>先检查已有逐请求记录。对同一服务、模型、标签集做前后差分，确认完成数、TTFT
+与 Decode 的适用计数增量各为
+1，期间无重启和其他流量。核准该构建中请求到达、首末 token
+和计时结束位置。存在混流时改为请求 ID
+关联，无法还原则标为不可归因。</li>
+<li>样例取残差尚小、开始增长、明显增长和最长四档。保留原始请求
+G0。分别与 G0 单变量配对，G1 关返回 Token ID，G2 关流式，G3
+最简客户端只消费原始响应，G4 输出长度改为 1。G5
+在兼容接口比较同一模板渲染后的文本和等价 Token IDs，核验输入 IDs
+一致。若必须换接口，补同接口文本对照。每档各做冷暖配对，首次先测中等长度确定方向，再测最长。诊断臂不进入性能基线。</li>
+<li><code>timing.csv</code> 记录请求
+ID、长度、盐组、请求构造起止、发送、收到响应头、首次字节、首有效生成、末生成、DONE、解析结束、收发字节和
+SSE
+事件数。服务端补接收、模板、分词、入引擎、首末生成和发送结束，另取服务端
+E2E、排队、TTFT、Prefill、Decode、前缀查询及命中、MTP
+验证轮数和接受数。跨时钟只比已校准区间，缺打点保留未知。</li>
+</ol>
+<p><strong>推导。</strong> 令 C 为客户端总时长，V 为服务端 E2E，T、D
+为该版本的 TTFT 和 Decode。先列
+<code>C−T−D = (C−V) + (V−T−D)</code>。该恒等式只用于定位口径差异，不能直接把任何一项命名为分词时间。另列首事件前、流式接收中、末事件后三段。若
+G4 仍有同量级缺口，先查输入和首事件。若 G3 消除缺口，查 runner
+解析和计时范围。若 G5
+显著缩短，分别测模板、分词与参数校验。只有相应打点同步缩短且反向切回复现，才归因。</p>
+<p><strong>判定。</strong>
+给出各长度冷暖配对残差及计时不确定性。差值的不确定性足以改变 SLA
+判定时，客户端结论标不确定。TPOT 在 D 覆盖首到末生成时用
+<code>D/(N−1)</code>，N=1 留空。MTP 的首包大小、每个事件携带的 token
+数与用户 ITL 单列。吞吐按总量除共同计时窗口，注明是否计首 token。</p>
+<h2>E1　先验证地址、字节和模型语义</h2>
+<p><strong>目的。</strong> 建立可用于计算与存储两条线的同一批真实 PLE
+消费组。原有 <code>tools/trace.py</code>
+只从最终序列推算，无法表达被拒候选、跳过前缀和实际 batch 边界。</p>
+<ol type="1">
+<li>独立 A1 关闭 MTP、前缀复用，保留原始 lookup
+并确认表实际驻留位置、无缺页回退。核对启动日志与计数。先跑无 profiler 的
+R0，保存 TTFT、TPOT、ITL、prefill、decode、输出
+ID、各池物理峰值和实际调度形状。如果开关不支持，另列兼容组，禁止标成
+A1。</li>
+<li>在实际 embedding
+的索引输入处采样，定位切分前全局行号或按真实分片元数据反算。每个位置有序保留
+16 行、重复、前两位置历史、有效 mask、真实 token
+位置、phase、request、step、chunk、batch、rank、局部行号、分片范围。padding
+与有效消费分开。记录 <code>rows.jsonl</code>，采样轮产生的开销不进入
+E2。</li>
+<li>先用已有公式逐位置比对。首行、末行、分片交界、块交界、EOS
+前后、重复行、跨请求切换、取消后复用均覆盖。若 tokenizer 产生的实际 EOS
+与模拟常量不同，按实测修正后重建
+trace。先在固定样本逐行对比原表与平铺表字节，核对 Scale
+映射、反量化输出和按原序回填结果。</li>
+<li>归并两个 rank
+的副本时去掉重复物理请求，保留所有逻辑消费者和最终必要分片。为同一次实际消费定义组，混批保存有序成员清单及稳定的批组
+ID，不向每个请求重复收费。<code>group_digest</code>
+覆盖有序成员、位置、行号、有效
+mask、消费边界及布局版本，不能只对去重后的集合取摘要。</li>
+</ol>
+<p><strong>判定。</strong> <code>correctness.csv</code>
+每类报告比较数、首个不一致位置、期望值、观察值。有效索引、字节、顺序和跨请求隔离零错误。浮点表示先用
+A1
+重复确定允许误差，模型输出不同要先复现和定位。发现错行、陈旧槽位或静默回退即停该路径，废弃对应派生结果。真实路径正确但公式不符时可直接用实采行号继续，禁用未对齐的模拟数据。</p>
+<h2>E2　测量首块、续块与
+Decode 能借到的时间</h2>
+<p><strong>目的。</strong> 得到不含 SSD
+阻塞的消费者最早到达时刻。采集接口、时钟校准和 R1 文件见 <a
+href="#capture">采集操作单</a>。</p>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>起点 t0</th>
+<th>必须核实的限制</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Prefill 首块</td>
+<td>完整输入 ID 对提交路径可用</td>
+<td>是否能在第一层之前实际提交，不能借 API 未完成的时间</td>
+</tr>
+<tr>
+<td>Prefill 续块</td>
+<td>该块 ID 和历史首次可用</td>
+<td>记录调度许可、空闲槽位与最早合法提交。分别测不提前和提前一块，不能默认借到前块全部时间</td>
+</tr>
+<tr>
+<td>Decode</td>
+<td>当前已确认 ID 的设备完成事件</td>
+<td>记录 Host 可见、D2H、hash、入队开销。禁止提前使用未来输出</td>
+</tr>
+<tr>
+<td>MTP 恢复组</td>
+<td>本次验证候选实际可用</td>
+<td>保留验证、接受、拒绝、废读和每个有效输出 token 的读取量</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>两 rank 同轮采短段，先无栈，再少量有栈定位。填 <a
+href="data/stages.csv">阶段表</a> 和 <a
+href="data/lookups.csv">查表表</a>，补关联表映射
+run/request/step/rank/position
+到消费组。记录主机和设备时钟对应点、拟合残差、提交流、消费流、通信与必要依赖，不在逐算子路径同步。</li>
+<li>消费点选同一表示下第二层首次真实需要 PLE
+的位置，核实融合、图回放提前等待及依赖。用无等待参考或消费流 wait
+前事件取 need。若 A1 不能独立定位，在 A2
+的数据已就绪对照复核，并记录两组调度差异。多个独立消费者分别建组，共同屏障用最后必要分片就绪时间。不得相加
+rank 墙钟。</li>
+<li>每组 <code>W = need − t0</code>。同时记录实际入队与 t0 间隔
+F，包括调度等待。可交给 reader 的串行预算为
+<code>W−F−X</code>，负值表示提交或后处理已耗尽窗口。切勿既延后 t0 又在 F
+内重复扣减。按会话留出和时钟误差给窗口上下界，早于起点的错误事件先排查。</li>
+</ul>
+<p><strong>交付。</strong> A1 无采集、R1
+采集时长对照，首块、续块、Decode
+各一条带依赖时间线及完整逐组表。若只能观察阻塞后的
+consume，窗口标未知，先做 E7
+的已就绪对照，禁止用整层或整步均值填空。</p>
+<h2>E3　测原生 reader
+的服务时间和 CPU 成本</h2>
+<p><strong>目的。</strong> 分离查表固定成本、SSD
+读取、回填与队列等待，找出有限 CPU 预算下最慢的必要块。当前仓库只有
+Python 回放，原生 reader 和模型插桩需在实验环境开发。接口及对照定义见 <a
+href="#storage">存储操作单</a>。</p>
+<ol type="1">
+<li><strong>实现顺序。</strong> C++
+持久线程池、对齐缓冲池、带代次的输出槽，统一
+submit/poll/wait/release。S0 预触并确认 DRAM 常驻，S2 逐块同步，S3
+零缓存并行直接读，S4 仅加行 LRU。S1 mmap、S5
+同总内存块缓存作后续对照。先核对完整文件、对齐、实际打开标志、短读、取消和失败路径。失败必须可追踪，禁止补零。回填后归还块缓冲，释放槽前确认在途
+I/O 已结束。</li>
+<li><strong>隔离测量。</strong> 先控制每组实际不同的缺失块数为
+0、1、2、4、8、16，覆盖全命中、同页不同行、重复行、随机冷块。固定地址种子，轮换工作集。先测
+1、2、4 个 CPU 核预算，固定主推理线程可用核，调 worker
+时保持其余条件。独立扫在途上限并记录实测 QD。初筛各桶建议 1000
+组，入围配置再长跑。进程冷启动与稳态分开。</li>
+<li><strong>真实负载。</strong> 拿到 E1
+后，首块、续块按真实组大小回放，Decode 保留顺序。首轮只比较 S0、S3、S4
+一档。分别测空缓存、请求内复用、跨请求保温、域切换和空闲后首读。随后测
+Prefill
+并发干扰和主干等效带宽压力。先固定线程池，只有提交开销显著时再单变量对照
+io_uring。</li>
+<li><strong>采集。</strong> <code>reader_groups.csv</code>
+记计划到达、实际入队、worker
+开始、缓存查完、首个提交、最后必要完成、重排和槽就绪、失败及重试。<code>reader_blocks.csv</code>
+记组 ID、块号、提交完成、字节和在途数。<code>resource.csv</code> 记录
+CPU
+核秒、调度切换、内存控制器字节、缓冲池峰值、缓存及索引、块层请求和字节、盘温、后台流量。全命中时磁盘时间戳为空，reader
+总时间仍采。</li>
+</ol>
+<p><strong>推导与判断。</strong>
+<code>L = 槽就绪 − 实际入队</code>，包含队列。逐组另算排队、提交至最后块、回填耗时；并行分段取时间并集。N
+个有效 token 消费 16×128×N 个 Code 字节，B 个去重块的应用放大为
+<code>4096B/(2048N)</code>，块层放大用设备实际归属字节替换分子。混流无法隔离时只报应用值。16
+个冷块需要取最后一个完成时间，不能拿单块 P99 乘
+16。若全命中仍慢，先查线程唤醒、锁、拷贝和回填；若独立组快、真实混跑慢，先查排队。S3
+未通过字节检查时停止正式回放。</p>
+<h2
+id="e4-拆分组内去重请求内复用和跨请求保温">E4　拆分组内去重、请求内复用和跨请求保温</h2>
+<p><strong>目的。</strong>
+判明首轮块读下降来自何处，先用原有模拟轨迹复核，再用匹配的实际 BS1
+轨迹重跑。仅做地址模拟，不打开权重或 SSD。</p>
+<p><code>tools/cache_ablation.py</code> 输入每行依次为请求 ID、P 或
+D、16 个全局整数行号，沿用 <a href="tools/trace.py">trace.py</a>
+的文本格式。要求同请求连续且不交错。先冻结输入摘要、顺序和 Python
+版本。命令中 TRACE 指向内网已有文件，OUT 指向新的内网输出目录。</p>
+<pre class="bash"><code>set -eu
+: &quot;${TRACE:?set TRACE}&quot; &quot;${OUT:?set OUT}&quot;
+mkdir -p &quot;$OUT&quot;
+for mb in 16 128 512; do
+    python3 tools/cache_ablation.py &quot;$TRACE&quot; --chunk 4096 --cache-mb &quot;$mb&quot; \
+        --seeds 7 19 41 &gt; &quot;$OUT/cache_${mb}.csv&quot;
+done</code></pre>
+<table>
+<thead>
+<tr>
+<th>组</th>
+<th>容量与顺序</th>
+<th>回答的问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C0</td>
+<td>零缓存，组内合并</td>
+<td>应用块读基准</td>
+</tr>
+<tr>
+<td>C1</td>
+<td>有限行 LRU，每请求清空</td>
+<td>请求内部跨组复用</td>
+</tr>
+<tr>
+<td>C2</td>
+<td>同容量，原顺序保温</td>
+<td>保留前序请求的增量</td>
+</tr>
+<tr>
+<td>C3</td>
+<td>同 C2，按种子打乱整条请求，内部顺序不变</td>
+<td>原顺序是否偶然有利</td>
+</tr>
+<tr>
+<td>C4</td>
+<td>无限行缓存，每请求清空</td>
+<td>单请求第一次访问带来的剩余读取</td>
+</tr>
+<tr>
+<td>C5</td>
+<td>无限行缓存，全程保温</td>
+<td>当前轨迹、布局与只缓存所需行策略下的读量下界</td>
+</tr>
+</tbody>
+</table>
+<p>令 Bi 为某一档同一轨迹第 i 组的 <code>unique_blocks</code>
+求和。分首块、续块和 Decode 各算一遍，再按总量汇总。C3
+每个种子独立报告。不得把多档重复的 C0、C4、C5
+累加。分母为零时记不适用。</p>
+<ul>
+<li>请求内节省率 <code>(B0−B1)/B0</code>，跨请求净增益
+<code>(B1−B2)/B0</code>，两者相加应为总节省率。跨请求值允许为负，应查污染或顺序变化。</li>
+<li>当前容量可继续减少的比例 <code>(B2−B5)/B0</code>，无限行缓存仍保留
+<code>B5/B0</code>。每请求清空时对应比较 B1 与 B4。C4/C5
+只保存已请求行，同页其他行首次使用仍可能再次读盘，不能将 B5
+当作唯一物理页数。</li>
+<li>行命中率 = 1 − 总 miss_rows / (16 × 总 tokens)。全中率 = 总
+miss0_tokens / 总 tokens。按 0～16
+行缺失直方图和整组块数分别统计。大组先查快照再回填，组内重复由合并消除，不计为提前命中。</li>
+<li>首先对齐原顺序、原 chunk 和原 trace 的 C0、C2
+与先前原型应用块数。若不一致，查输入、切块、reset
+和历史，停止跨版本比较。B2 接近 B5
+且仍然超窗时，优先试提前提交、限流或布局。若 B2 与 B5
+差距大，才细扫容量。若 C3 波动大，增加独立域切换测试。</li>
+</ul>
+<p><strong>限制。</strong> 工具对 P 按给定上限重切，D 按一行一个
+token，不表达混批、MTP、部分前缀跳过或不规则真实边界。实际边界不一致时仅作敏感性实验，E5
+必须消费 E1 的真实分组。工具的内存及运行时间不能作产品测量。</p>
+<h2
+id="e5-按到达时间回放逐组判断超窗">E5　按到达时间回放，逐组判断超窗</h2>
+<p><strong>目的。</strong> 把 E2 的无阻塞窗口和 E3
+的真实读取路径放在同一条相对时间轴上。先做代理机评审，再按 E6
+目标时刻重新发读，不能把代理机上已有的排队时间原封不动搬到目标。</p>
+<ol type="1">
+<li>对每个场景先冻结完整的计划组清单。取真实 t0
+间隔、可合法提交时刻和消费者依赖。按计划时刻入队，不能等上一组完成再发下一组。记录迟发、积压、队列峰值与排空时间，执行器迟发单列。此轮测开放到达下的压力，E7
+恢复真实自回归依赖。缺失、失败、取消都保留。</li>
+<li>第一轮 S0、S3、S4 取同一顺序、冷度、核预算和固定调度。S4 初筛用 128
+MB 或预算允许的较小档。若 S3 洪峰超窗，比较首块大小
+256/1024/4096、续块提前 0/1 块、Decode
+优先队列，每次仅改一项。改变调度或组形状后重采对应 W 和到达序列。</li>
+<li>逐次运行独立生成 <a href="data/windows.csv">windows.csv</a> 与 <a
+href="data/ready.csv">ready.csv</a>。前者在回放前由窗口计划生成，每个
+arm
+复制完整预期键。后者由实际观察独立生成，不能从已成功的观测反推计划。键为
+trace_id、request_id、phase、step、chunk、group_id、scenario、arm，另校验
+group_digest。rank 已归并。多次重复用独立目录。phase 建议
+first、next、decode、mixed。</li>
+<li><code>status=ok</code> 时必须给 source。<code>mode=serial</code> 填
+F、L、X 三段，ready_relative_us 留空。F 从 t0 到实际入队，L
+从入队到交付槽，X 从槽到约定消费表示。<code>mode=event</code> 直接填相对
+t0 的完整
+R，允许分段重叠，不能重复相加。不同机器之间只传相对时长。device_bytes
+仅填块层实测，cache_bytes
+注明口径。失败填写明确状态，耗时未知留空。</li>
+</ol>
+<pre class="bash"><code>python3 tools/join_windows.py &quot;$OUT/windows.csv&quot; &quot;$OUT/ready.csv&quot; &gt; &quot;$OUT/joined.csv&quot;</code></pre>
+<p><a href="tools/join_windows.py">逐组计算工具</a> 沿用 <a
+href="data/join.csv">join.csv</a>
+前列，追加摘要、模式、暴露区间和判定。退出码 0
+表示结构完整，不能据此宣称达标。2 且输出含 failed
+行表示有漏采或失败，保留文件追查。键重复、摘要冲突、未知组、时长为负或非有限值时拒绝合并。程序异常或参数错误均检查
+stderr，禁止消费空文件。</p>
+<table>
+<thead>
+<tr>
+<th>量</th>
+<th>逐组算法</th>
+<th>解释</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R</td>
+<td>串行 F+L+X，或直接使用事件测量</td>
+<td>旁路全部就绪时间，包含全命中固定成本</td>
+</tr>
+<tr>
+<td>E</td>
+<td>max(0,R−W)</td>
+<td>中心估计的暴露等待</td>
+</tr>
+<tr>
+<td>E 下界、上界</td>
+<td>max(0,R−W_high)、max(0,R−W_low)</td>
+<td>只覆盖输入的窗口误差。R 也有误差时用 R_low、R_high 分别重算</td>
+</tr>
+<tr>
+<td>判定</td>
+<td>R ≤ W_low 为 on_time，R &gt; W_high 为 late，其余 uncertain</td>
+<td>若 R 本身不确定，以 R_high ≤ W_low、R_low &gt; W_high
+作保守判断，其他均待定</td>
+</tr>
+</tbody>
+</table>
+<p><strong>示例，纯假设。</strong> W 为 180～220 µs，中值
+200。F=30、L=165、X=15 µs，R=210 µs。中心 E=10 µs，实际可能落在 0～30
+µs，故判为不确定。若只看 L 会误判为肯定能隐藏。</p>
+<p><strong>汇总交付。</strong> 每个场景 × 阶段 × 缓存档 ×
+缺失桶报告计划数、有效数、失败与缺失数、确定超窗率和可能超窗率（late 与
+late+uncertain 各除有效数）、中心 E 分位数、最长连续超窗、积压斜率和 CPU
+核秒。按原 step 顺序统计连续性，不跨请求拼接。先求每组 E
+再取分位，不能相减两个 P99
+或累加并发组。全命中也保留。超窗是筛查信号，端到端容差由 E7 裁决。</p>
+<h2>E6　校准代理机，再推导目标 SoC</h2>
+<p><strong>目的。</strong>
+区分“在代理机可隐藏”和“在目标内存架构有余量”。无硬件参数时输出需求曲线与条件区间。</p>
+<ul>
+<li>R2 分轮测设备控制器与 Host DDR 的读写、跨池传输、缓存命中和通信。R3
+取实际精度下的操作量及持续利用率。R4 将首层 GDN、超连接、路由与专家、PLE
+取行、反量化按实际形状分别重复，热态和轮换工作集都测。遵循 <a
+href="#profiling">映射协议</a>，不能从低频采样硬切单层。</li>
+<li><strong>先在代理机检验。</strong>
+用一部分会话拟合效率，留出不同长度和会话回算 W
+与完整步时。报告分阶段带符号误差、绝对误差中位和尾部、缺失计数、时钟残差。短窗口优先用
+µs。若低估或高估足以改变 E5 路线，扩大区间或重采，不给确定结论。</li>
+<li><strong>换目标。</strong>
+各段算时为实际操作量除以对应精度持续算力。各池内存时间为读写总字节除以有效带宽，缺实测时按峰值利用率
+60%、80%、100% 分别分析。统一内存移除代理专属传输，补入 SSD DMA
+写入、CPU 回填和 NPU
+读取对同一内存控制器的竞争。异构版分别建源、链路、目的池。共享资源计队列，独立流按先后依赖求最长路径。重新算
+W、F、X、到达间隔与背景压力。存储只能用已测设备的服务曲线或明确标记假设。</li>
+<li><strong>反推规格。</strong> 对可串行拆分的组，给定可接受暴露 e，留给
+L 的时间 <code>T = W + e − F − X</code>。T≤0
+时先改提交和传输路径；T&gt;0 且有 B 个冷块时，所需等效突发请求率至少
+<code>B×10^6/T</code>，字节率至少 <code>4096×B×10^6/T</code>（T 以 µs
+计）。这是吞吐必要条件，最后一个必要块的尾延迟仍需实测。e 来自 E7
+注入或业务目标，不得把整请求容差给每一组。没有预算先令 e=0
+做完全隐藏边界。</li>
+</ul>
+<p><strong>交付。</strong> 分开报告代理实测、统一内存预测、异构预测三张
+E5 表。模型误差覆盖余量时标不确定。没有目标实机不宣称目标无损。SDM
+的介质和接口未确认时保留 DRAM 名称。</p>
+<h2>E7　验证等待位置与端到端增量</h2>
+<p><strong>目的。</strong>
+查明读取变慢时，等待是否出现在预定消费点。隔离接入成本、SSD
+成本和缓存收益。先 BS1，再对入围配置跑 BS4/8、混合负载与跨域长跑。</p>
+<table>
+<thead>
+<tr>
+<th>比较</th>
+<th>唯一改变</th>
+<th>异常时下一步</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A2 / A1</td>
+<td>常驻数据走统一 reader、槽和完成事件</td>
+<td>先查提交线程、锁、图入口同步、拷贝、NUMA
+与绑定。单独报告接入损失</td>
+</tr>
+<tr>
+<td>A2 注入 / A2</td>
+<td>相对 t0 延迟指定组的完成信号</td>
+<td>先注入单步，再注入连续组。全命中也做。检查主干重叠与等待转移</td>
+</tr>
+<tr>
+<td>A3-IO / A2</td>
+<td>同 reader 改为 S3 零缓存直读</td>
+<td>查实际读盘、最后必要块、CPU 与内存控制器争用</td>
+</tr>
+<tr>
+<td>A4 / A3-IO</td>
+<td>只增加 S4 行缓存</td>
+<td>比较超窗、索引成本、物理净释放。若换块缓存另开实验</td>
+</tr>
+<tr>
+<td>A3-IO、A4 各对 A1</td>
+<td>归因配置总成本</td>
+<td>按场景独立验收，不把各段百分比相加</td>
+</tr>
+<tr>
+<td>生产策略候选 / 同期 A0</td>
+<td>两边均恢复原 MTP 和前缀策略</td>
+<td>重新采实际候选与前缀跳过轨迹，按完成输出统计废读，验证真实冷暖比例</td>
+</tr>
+</tbody>
+</table>
+<p><strong>注入方法。</strong> 仅延迟完成事件，避免在提交或推理主线程
+sleep。先令槽数据提前就绪，选择约 0.5W、1.0W、1.5W
+三个计划就绪时刻，记录实际触发与抖动。若真实就绪更晚按实际值。比较同步等待、消费者起点移动和整步增量。无其他瓶颈时预期附加等待接近注入组与参考组各自
+<code>max(0,R−W)</code>
+的差。短于窗口仍显著拖慢时先排查图入口等待、线程阻塞与窗口误标；行已就绪但主干变慢时查共享带宽。接入若已耗尽预算，优先修
+A2，保留 A3-IO 诊断数据。</p>
+<p><strong>正式复验。</strong>
+去掉采集器，固定每对请求、输出条件、到达率与资源上限。每臂重建同等预热状态并记录实际输出、取消和错误。交替
+AB/BA，分别列首块引起的 TTFT、续块有效吞吐、Decode TPOT、客户端
+ITL、请求总时延与成功吞吐。单列失败、超时及积压。调度变化后只作请求级配对，不能强连逐组记录。</p>
+<p><strong>统计与验收。</strong> 业务 SLA 优先。未给定时仅做 5% 初筛与
+1% 挑战两条敏感性线，均非已批准标准。提前约定关键场景、统计量和容差
+δ。损失统一用时延 <code>候选/基线−1</code>、吞吐
+<code>1−候选/基线</code>。用会话作为抽样单位，保留同会话的所有配对，固定种子，建议重采样
+10000 次，每次重新计算相同统计量及比值，报双侧 95%
+区间。独立会话太少只报告观察值。示例中 5% 容差下，估计损失 2%、区间 −1%
+到 7% 仍无法判定达标。</p>
+<ul>
+<li><strong>通过</strong>　正确性成立，所有必选场景满足业务硬约束，损失区间上界不超过
+δ，无未解释失败或持续积压，资源没有超预算。</li>
+<li><strong>未通过</strong>　出现数据错误、硬约束违反、稳定积压或损失区间下界已超过
+δ。先说明失败阶段和复现条件。</li>
+<li><strong>不确定</strong>　样本不足、区间跨线、计时未闭合、缺必要场景或模型误差可逆转判断。补证前不宣传无损。</li>
+</ul>
+<h2
+id="e8-找最小缓存并验证释放的内存能否提高持续吞吐">E8　找最小缓存并验证释放的内存能否提高持续吞吐</h2>
+<p><strong>目的。</strong> 分别回答需要多少
+DRAM、真正释放多少物理内存、资源再分配后能多承载多少工作。</p>
+<ol type="1">
+<li><strong>确定候选。</strong> 固定预算 M，测
+0、M/8、M/4、M/2、M。所有档均按有效行、索引、元数据、锁页、双缓冲和临时页合计做预算检查。若零缓存通过，保留一档缓存比较。近似单调时在通过与失败档之间细扫；非单调时重测相邻档并检查缓存管理或竞争。只报告最小已验证档。相邻更小档未测或不确定时不能声称找到全局最小值。</li>
+<li><strong>核算容量。</strong> 固定 KV
+预算、上下文和负载，对同一采样边界测各池峰值和稳态。净释放 =
+常驻对照物理峰值 −
+候选物理峰值。共享页只计一次，统一内存勿重复累计。记录运行时预留与实际可重新分配空间，避免自动扩
+KV 吞掉差额。异构池分开记账，Scale
+始终同位置。常驻超预算时另报同预算下最佳可运行方案。</li>
+<li><strong>转为业务收益。</strong> 可增加的 KV 块数上限 =
+向下取整(同池可用净释放 /
+实测每块总字节)，扣除对齐、碎片和必要预留后实际分配并复核。只改变 KV
+容量，保持模型与调度策略不变。固定同一请求到达序列，独立扫到达率，建议每次增加
+10%，首次失败后细扫。每档固定预热、测量和排空窗口，覆盖热稳态，复测临界通过和首个失败档。分别报告请求/s、有效输出
+token/s、成功率、超时率、队列斜率和 CPU 核秒/成功请求。</li>
+<li><strong>推导。</strong> 稳定吞吐增益 = 两组各自在同一 SLA
+下最高稳定成功吞吐之比减
+1。积压持续上升、资源越界、错误率或尾延迟越界的档位不算稳定。若只扩上下文或可用容量，吞吐未改善，则如实报告容量收益。</li>
+</ol>
+<h2>L1　独立复核 llama.cpp
+的长期驻留</h2>
+<p>同一 GGUF 与构建、CPU 核集、NUMA 和 mmap 配置，on/off
+交替独立进程。auto
+只核实实际分支。先复测短样例，再用已有长输入、多域连续会话和隔离内存压力，记录实际
+PLE
+行轨迹。分启动、首请求、持续访问、回收后重访采文件驻留、PSS/RSS、cgroup
+匿名和文件页、major/minor
+faults、块层读、吞吐与尾延迟。对同一共享页避免重复计量。若起始 RSS
+降而稳态物理差趋零，只能证明推迟加载。若差额持续且压力下仍达标，才报告该
+GGUF 环境收益。不能移植为 W4A8C8 的容量数字。</p>
+<h2>交接清单</h2>
+<table>
+<thead>
+<tr>
+<th>交付物</th>
+<th>最低内容</th>
+<th>缺失时允许得出的结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>正确性与清单</td>
+<td>配置差异、实际行号、字节、输出与失败记录</td>
+<td>只有地址探索</td>
+</tr>
+<tr>
+<td>逐组证据</td>
+<td>W 区间、F/L/X 或事件 R、E、失败与排队，首块/续块/Decode 分列</td>
+<td>只有各自服务曲线</td>
+</tr>
+<tr>
+<td>端到端验收</td>
+<td><a
+href="data/verdict.csv">验收表</a>、交替复验、会话区间、最小候选和相邻档</td>
+<td>只有代理筛查或模型预测</td>
+</tr>
+<tr>
+<td>资源再分配</td>
+<td>各池净释放、增加 KV 块、最高稳定吞吐及首个失败档</td>
+<td>只有固定负载结果</td>
+</tr>
+</tbody>
+</table>
+<p>每次交接注明已完成、未完成、失败原因、可复现入口和能改变当前决策的下一项实验。不得用默认值填补缺失设备计数。工具可用
+<code>python3 -B -m unittest discover -s tests</code>
+做合成自检，测试不涉及实际模型或设备。</p>
 </section><section id="capture"><h1>A3 采集操作单 ·
 把计算、访存与等待分开</h1>
 <p><a href="#README">总体方案</a> / <a href="#profiling">映射协议</a> /
