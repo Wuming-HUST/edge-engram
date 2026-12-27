@@ -1,1 +1,1 @@
-run,request,phase,step,rank,chunk,stage,stream,start_ns,end_ns,read_B,write_B,counter_domain,source,ddr_read_B,ddr_write_B,hbm_read_B,hbm_write_B,link_B,compute_us,predecessors
+run,request,phase,step,rank,chunk,stage,stream,start_ns,end_ns,read_B,write_B,counter_domain,source,ddr_read_B,ddr_write_B,hbm_read_B,hbm_write_B,link_B,compute_us,predecessors,mode,kind,ops,unit,fixed_us,kernel_scope,covered_us,top_kernels

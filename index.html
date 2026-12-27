@@ -2,7 +2,7 @@
 <style>
 body{margin:auto;max-width:1100px;padding:0 4% 8%;font:16px/1.75 system-ui;color:#183347;background:#f6f9fa}
 nav{position:sticky;top:0;background:#153748;padding:13px;border-radius:0 0 10px 10px;display:flex;justify-content:space-evenly;flex-wrap:wrap;gap:6px}nav a{color:white;text-decoration:none}section{scroll-margin-top:72px;margin-top:24px;padding:3%;background:white;border-radius:14px;overflow:auto}h1{font-size:1.7em;border-bottom:3px solid #128477}h2{color:#116e66;font-size:1.24em;margin-top:2em}a{color:#116e66}table{border-collapse:collapse;min-width:650px;width:100%;font-size:0.93em}th,td{padding:10px;border-bottom:1px solid #d8e4ea;text-align:left;vertical-align:top}th{background:#e6f3f2}li{margin:.6em 0}pre{padding:12px;overflow:auto;background:#edf3f5}code{overflow-wrap:anywhere}colgroup{display:none}
-</style><nav><a href="#README">总计划</a><a href="#next">执行</a><a href="#capture">采集</a><a href="#profiling">映射</a><a href="#storage">存储</a><a href="#acceptance">验收</a></nav><section id="README"><h1>Engram 双线实验计划</h1>
+</style><nav><a href="#README">总计划</a><a href="#next">执行</a><a href="#capture">采集</a><a href="#profiling">映射</a><a href="#storage">存储</a><a href="#acceptance">验收</a><a href="#workbench">建模</a></nav><section id="README"><h1>Engram 双线实验计划</h1>
 <p><strong>执行版 04 · Qwen4-35B-A3B-w4a8c8 · 仅改变 PLE
 的存储与读取路径</strong></p>
 <p>目标是确定在既定服务质量下，SSD
@@ -12,6 +12,9 @@ SSD 是否达标、最小 DRAM 容量和目标 SoC 收益仍待验证。</p>
 href="#capture">线一采集</a> · <a href="#profiling">计算映射</a> · <a
 href="#storage">线二存储</a> · <a href="#acceptance">交接与验收</a> · <a
 href="benchmark.md">既有地址实验</a></p>
+<p><a href="workbench.html">打开动态工作台</a> · <a
+href="#workbench">数据与限核说明</a>　E2 标定阶段，E5
+导入逐组核验结果，E6 校准后再推算目标。工作台默认展示合成数据。</p>
 <h2>首轮进度 · 2026-12-27</h2>
 <p>以下为实验方提交的汇总记录，基于仓库版本 <code>f4fdb12</code>
 复核口径。原始日志留在内网。阶段 P 表示里程碑，R 表示采集轮次，A
@@ -1340,4 +1343,204 @@ token/s、请求/s、积压斜率和失败率。</li>
 </tbody>
 </table>
 <p>每条结论标明代理实测、存储实测、模型推导、代理端到端或目标端到端。若结果互相矛盾，按阶段定位后重测，不用平均数覆盖失败场景。</p>
+</section><section id="workbench"><h1>工作台使用与限核校准</h1>
+<p><a href="workbench.html">打开离线工作台</a> · <a
+href="#capture">采集步骤</a> · <a href="data/stages.csv">阶段空表</a> ·
+<a href="data/example.csv">合成示例</a></p>
+<h2>1　先核实核数，再测算力</h2>
+<table>
+<thead>
+<tr>
+<th>组</th>
+<th>每逻辑设备 Cube / Vector</th>
+<th>启动条件</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>full</td>
+<td>24 / 48 预期</td>
+<td>新进程，无额外限核</td>
+<td>检查默认资源、每 rank 回读和 profiler</td>
+</tr>
+<tr>
+<td>limited</td>
+<td>4 / 8 申请</td>
+<td>另起新进程，同设备、版本、频率、TP 和输入</td>
+<td>核对回读、图编译配置、任务分核与算力曲线</td>
+</tr>
+</tbody>
+</table>
+<p><strong>1:2 是本实验的对照配比。</strong> 物理资源总数、Mix kernel
+的局部协作比例、图编译能设置的核数和运行期实际占用是四件事。<a
+href="https://www.hiascend.com/doc_center/source/zh/CANNCommunityEdition/910beta1/API/ascendcopapi/atlasascendc_api_07_0280.html">Ascend
+C 子核说明</a> 同时列出 mix(1,1) 与 mix(1,2)。<a
+href="https://github.com/Ascend/torchair/blob/master/docs/zh/appendix/appendix/core_limit.md">TorchAir
+控核说明</a> 说明控核由框架启用，实际取决于算子。没有依据将 1:2
+推广到所有图或全部硬件。内网自定义算子可能另有
+tiling、核间同步和配比约束。</p>
+<ul>
+<li>Eager 使用 <a
+href="https://www.hiascend.com/document/detail/en/Pytorch/2610/apiref/customapi/docs/en/custom_APIs/torch_npu/torch_npu-set_device_limit.md">set_device_limit</a>
+和 <a
+href="https://www.hiascend.com/document/detail/en/Pytorch/2610/apiref/customapi/docs/en/custom_APIs/torch_npu/torch_npu-get_device_limit.md">get_device_limit</a>。每个
+worker 先 set_device，再从 tools/core_limit.py 导入 configure，调用一次
+configure('limited') 或
+configure('full')，发生在模型加载、编译和捕获前。独立脚本设置不会影响另一个服务进程。每个
+rank 单独保存回读，任一不匹配均停止使用该档标签。</li>
+<li><a
+href="https://github.com/Ascend/torchair/blob/master/docs/zh/ascend_ir/features/advanced/limit_cores.md">TorchAir
+GE</a> 在创建 backend 前设置 config.ge_config.aicore_num =
+"4|8"，检查算子覆盖和 dump 的 _op_aicore_num /
+_op_vectorcore_num，算子优先于
+session。全核用默认值并核验，隔离编译缓存。</li>
+<li><a
+href="https://github.com/Ascend/torchair/blob/master/docs/zh/npugraph_ex/advanced/limit_cores.md">npugraph_ex</a>
+文档给出流级 torch.npu.npugraph_ex.scope.limit_core_num(4, 8)，对非
+Ascend C 算子不可假设有效。先确认实际是 GE、aclgraph 捕获、npugraph_ex
+或 Eager。不要给 vLLM 盲套 GE 配置，尤其检查 Triton、通信、混合调度与图
+replay。多流同步风险先在单流最小图验证。</li>
+<li>用实际 profiler 对齐同形状的纯 Cube、纯 Vector 和 Mix 算子，记录
+task type、blockDim、tiling、执行时间和可用的逐核活动。blockDim
+是任务划分信息，不能单独证明物理占用。对照 eager、捕获、replay
+三段；版本允许时仅在隔离的小图上测非 1:2
+组合以定位限制。记录拒绝发生在框架参数校验、编译、tiling
+或运行期哪一层，回读成功也不保证每个算子受控。</li>
+</ul>
+<p>在装有匹配 torch_npu
+的内网环境，从此目录运行。各进程退出后再开下一档。</p>
+<pre class="bash"><code>python3 tools/core_limit.py full
+python3 tools/core_limit.py limited
+python3 tools/calibrate.py full --mnk 2048 4096 2048
+python3 tools/calibrate.py limited --mnk 2048 4096 2048 --goal &quot;$INT8_GOAL&quot;</code></pre>
+<p>校准为单设备 Eager INT8
+GEMM，先做输出切片校验，再对同步墙钟分组取中位。2MNK / (时长 µs × 10⁶)
+为 TOPS。目标仅用于对照；再用真实首层形状、Decode 小 M、Prefill 大 M
+和图内实际 kernel 复核。小 M
+可能带宽受限。不能按核数线性换算整网，也不能把 TP2 的每 rank
+数值当成单设备。目标若指整机，同步窗口内总有效 ops
+除以整体墙钟，避免复制工作重复计数。W4A8C8 的不同模块分别建模，Vector 和
+BF16 不套 INT8 速率。</p>
+<h2>2　把实测数据送进工作台</h2>
+<ol type="1">
+<li>先按 <a href="#capture">操作单</a> 给每个请求的阶段标界。复制 <a
+href="data/stages.csv">阶段表</a>，一行一个互斥语义阶段，禁止同时填汇总层与其内部
+kernel。不同分支可以时间重叠。按
+run、mode、request、phase、step、rank、chunk 分组。核数配对要求除
+run、mode 外其余键相同且对照唯一，换版本或配置用不同 request
+标签。默认逐 rank 分析，跨 rank 需要先完成同步和映射。</li>
+<li>start_ns/end_ns 为同钟整数纳秒，保留字符串精度，最早阶段从 0
+绘制。input 从 ID 可用起，embed→gdn→state→hc→moe
+是主线，hash→cache→io→ready 是旁路，ple 依赖 moe|ready，随后
+rest→head。用 predecessors
+的竖线显式写所有依赖，包含同流顺序与必要间隙。没有前驱即从零启动。若截止点与
+moe 末端不同，加入标识为 need 的零时长事件并指定主线前驱，ple 改为依赖
+need|ready。ready
+必须是同表示的就绪点。续块需要把前块可借区间也纳入图。W 与 R
+的计算要求存在 input、moe 或 need、ready 三个锚点。</li>
+<li>stage 为唯一英文标识，kind 为工作台分类。细化第 4 层可用
+L4_index、L4_kv，kind 为 qsa，其他可用 gdn、state、hc、moe、comm
+等。用逐层链替代 rest 后同步更新 head 前驱。不要以 40
+层平均耗时反填。融合核不能精确拆分时保留整体并在 source 中注明。</li>
+<li>read_B、write_B 是同一计数域的实测字节。counter_domain
+标实测域，source 标计数器、回放或估算来源。ops 是实际运算数，unit 选
+INT8、BF16、VEC。混合运算应拆段或直接填独立
+compute_us。提供对应算力会覆盖 compute_us。固定
+CPU、SSD、图外同步等时间记 fixed_us，不能与其他项重复。内存映射后填
+ddr_read_B、ddr_write_B、hbm_read_B、hbm_write_B、link_B。不使用的资源显式填
+0，未知留空。缺项会阻止相关路径预测，原始时间线仍可读。</li>
+<li>kernel_scope 填 device 时可通过 prepare.py 将对应导出的
+kernel_details.csv
+和阶段时间戳对齐，获得区间并集及最长任务。时间戳原点须一致，默认列为
+Start Time(us)、Duration(us)，可通过 --start 和 --duration
+指定其他微秒列。覆盖包含窗口内该 rank
+所有流的任务，不代表归属或纯计算时间。不能可靠识别的阶段需先人工标界。</li>
+<li>若只有离散 HBM 采样，按 <a href="data/hbm.csv">采样表</a>
+整理独立回放的非重叠连续区间。同一试次同方向通道先求和，剔除边界采样，使用完整重复数。traffic.py
+积分并扣空载后按重复数归一，结果核对 shape
+和冷热条件后填阶段表。禁止将系统时间片直接分摊给单个短 kernel。</li>
+</ol>
+<pre class="bash"><code>python3 tools/traffic.py local-hbm.csv traffic-out.csv
+python3 tools/prepare.py local-stages.csv enriched.json --kernel runA 0 kernel_details.csv
+node tools/calculate.js enriched.json local-config.json &gt; result.json
+node tools/calculate.js data/example.csv &gt; sample-result.json</code></pre>
+<p>打开工作台导入 local-stages.csv 或 enriched.json。local-config.json
+可省略；字段 ddr、hbm、link 为 GB/s，ddrEta、hbmEta 为 (0,1]
+效率，int8、bf16、vec 为持续 T/s，io 为整组固定 µs，serial
+为布尔值。网页输入仅在内存中，导出文件含当前参数和样本，保留在内网。命令行
+result.json 是输出报告，非输入格式。</p>
+<h2>3　识别瓶颈</h2>
+<p>每段有效带宽为 (读 B + 写 B) / 墙钟 µs /
+1000。目标阶段时间为固定项加各独立资源耗时最大值，串行模式改为求和。按前驱最长完成时间推进。此模型不自动推断资源排队、TP
+重映射或多流竞争，需显式纳入依赖及实测开销。优先看全核与限核的同阶段时间差，再结合利用率扫描。时间随算力变化明显时检查实际精度与
+tiling，随带宽变化明显时核查流量和缓存，二者都不敏感时排查同步、CPU 和
+I/O。</p>
+<p>鲲鹏侧按 reader 线程采样，先查 perf list 和本机 PMU 支持，按
+hash、probe、submit、complete、pack 分别定位。采集前后对照插桩扰动。</p>
+<pre class="bash"><code>perf stat -t &quot;$READER_TID&quot; -e cycles,instructions,branches,branch-misses,cache-references,cache-misses,context-switches,cpu-migrations -- sleep 10
+perf record -g -t &quot;$READER_TID&quot; -o reader.data -- sleep 10
+perf report -i reader.data</code></pre>
+<table>
+<thead>
+<tr>
+<th>热点</th>
+<th>证据</th>
+<th>下一组单变量实验</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hash 整数运算</td>
+<td>cycles/行、IPC、热点反汇编、除法与依赖链</td>
+<td>同一批行号比较标量、展开与硬件支持的 SIMD，逐行校验</td>
+</tr>
+<tr>
+<td>行索引探测</td>
+<td>分支 MPKI、L1D/LLC refill、dTLB、访存采样</td>
+<td>紧凑元数据、软件预取、分支消除分别测</td>
+</tr>
+<tr>
+<td>提交与回收</td>
+<td>每组系统调用、迁核、IRQ、队列等待</td>
+<td>固定 NUMA，先独占物理核再比较 SMT 同胞，分离提交和回收</td>
+</tr>
+<tr>
+<td>行回填</td>
+<td>实际拷贝字节、写带宽、跨 NUMA、缓存行共享</td>
+<td>对齐槽位、减少中转、按所有权分区</td>
+</tr>
+</tbody>
+</table>
+<p>通用 cache-misses 不是精确的 L1D/LLC 事件。以设备实际支持的 PMU
+为准。任何 CPU 优化必须同时检查整组 P99、主干争用和端到端收益。</p>
+<h2>4　离线再生成</h2>
+<pre class="bash"><code>node tools/calculate.js --build
+bash tools/render.sh
+node tests/model.js
+python3 -B tests/check.py</code></pre>
+<p>生成页面使用 Node.js、Python 3 与
+Pandoc；浏览器直接打开无需服务。--build
+会重建空表和合成示例，实测文件请另存。</p>
+<h2>5　实测 SSD 配对</h2>
+<p>正式 E5 依照 <a href="#next">执行单</a>
+先独立生成窗口计划与观测，再校验键和
+group_digest。原服务采集接口不可用，E2、E6
+和限核仅在独立实例或维护窗口执行。不要把演示或缺少 need
+锚点的模型时间当作 E2 实测。</p>
+<pre class="bash"><code>python3 tools/join_windows.py &quot;$OUT/windows.csv&quot; &quot;$OUT/ready.csv&quot; &gt; &quot;$OUT/joined.csv&quot;
+node tools/calculate.js --join &quot;$OUT/joined.csv&quot;</code></pre>
+<p>核验退出码 2 且已输出完整失败行时保留追查，禁止据此验收。工作台第 04
+区导入 joined.csv，按实际缺失行数分桶。确定率按 R &gt; W_high，可能率按
+R &gt; W_low，分母均为有效组。未知缺失行数单列。中心等待 P99
+只用于诊断。连续超窗、积压和 CPU 核秒另按原时间线核算。</p>
+<p><strong>旧表兼容</strong>　仅用于中值排查，不具备计划完整性和区间判定。按
+<a href="#acceptance">合流协议</a> 归并 rank 后，每消费组填写一条 <a
+href="data/join.csv">join.csv</a>。将对应样本计算结果的 projected.W
+或实测 observed.W 填入 window_us，分开标注 scenario。status 使用 ok
+或具体失败原因。优先使用同钟
+ready_relative_us；仅当三个分段串行时留空，回退到 pre_enqueue_us +
+reader_us + post_reader_us。不要把整批时延重复复制到每一行。工作台第 04
+区直接导入该表，或执行
+<code>node tools/calculate.js --join local-join.csv</code>。重复键拒收，缺时长单列；分位使用最近秩。需另外核查计划请求总数，以发现整行缺失。</p>
 </section></html>

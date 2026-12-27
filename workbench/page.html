@@ -1,0 +1,104 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Engram · 推理时间线</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#f2f5f5;color:#18333f;font:14px/1.55 system-ui;font-variant-numeric:tabular-nums}
+header{background:#102f3d;color:white;padding:24px 4%}h1{margin:5px 0;font-size:27px}header a{color:#a6e4d4;float:right}
+main{max-width:1530px;margin:auto;padding:16px 3%}article,details{background:white;border:1px solid #dae5e8;border-radius:12px;padding:16px;margin-bottom:14px}
+h2{font-size:17px;margin:0 0 10px}button,input,select,.btn{color:inherit;background:white;border:1px solid #b9cbd1;border-radius:6px;padding:7px;font:inherit;max-width:100%}button,.btn,select,summary{cursor:pointer}summary{font-weight:650}
+label{display:inline-flex;align-items:center;gap:7px;margin:4px}input[type=number]{width:86px}.btn{background:#087868;color:white;border:0;padding:9px 15px}
+#notice{color:#ffc984}small,.hint{color:#58717b}#err,.bad{color:#ac430d}.ok{color:#087868}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}.cards div{background:white;padding:13px;border-radius:10px;border-top:3px solid #198676}
+strong{display:block;font-size:23px}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:right;padding:8px 9px;border-bottom:1px solid #e3eaed}td:first-child,th:first-child{text-align:left}th{background:#f4f7f7;font-size:12px;color:#506979}tbody tr{cursor:pointer}tbody tr:hover,.chosen{background:#e6f6f1}
+.track{height:15px;position:relative;min-width:240px;background:repeating-linear-gradient(90deg,#e8eeee 0 1px,transparent 1px 25%)}i{position:absolute;border-radius:3px;top:1px;height:13px;background:#238a81;min-width:2px}.side{background:#d98732}.marker{position:absolute;height:19px;top:-2px;border-left:2px dashed #963b41}
+#detail{border-left:4px solid #208b80;padding:8px 14px;background:#f0f8f7;margin-top:12px;overflow-wrap:anywhere}#detail p{margin:5px 0}#case{max-width:65vw}.legend{display:flex;gap:12px;flex-wrap:wrap}#compare{color:#455d75}#chart td{padding:5px 8px}
+#layers{display:grid;grid-template-columns:repeat(20,1fr);gap:5px;margin:10px 0}#layers button{min-width:0;padding:6px 0;background:#dff3ed;border:none}#layers .qsa{background:#dfe8fc}#layers .hot{box-shadow:inset 0 -3px #d98732}#layers .focus{background:#173f50;color:white}@media(max-width:820px){#layers{grid-template-columns:repeat(10,1fr)}} </style>
+<header><a href="index.html">实验方案 ↗</a>ENGRAM　 /　 QWEN4 35B A3B<h1>推理阶段与存储截止时间</h1><span id="notice"></span></header>
+<main>
+<article><div class="row"><label class="btn">导入 CSV / JSON<input hidden id="file" type="file" accept=".csv,.json"></label><button id="demo">恢复示例</button><select id="case"></select><button id="export">导出当前计算</button></div>
+<div id="err"></div><p class="hint">选择同一请求、步、rank 与 chunk 的两档记录以比较。全核 24 Cube / 48 Vector，限核 4 / 8，均为每个逻辑设备的预期配置。需另验实际用核。</p>
+<details open><summary>目标资源与计算模型 · 仅本页内存生效</summary>
+<div id="params"></div>
+<label>DDR 利用率<select id="ddrEta"><option>1</option><option>0.8</option><option>0.6</option></select></label>
+<label>HBM 利用率<select id="hbmEta"><option>1</option><option>0.8</option><option>0.6</option></select></label>
+<label><input id="serial" type="checkbox">段内资源串行</label>
+<button id="clear">清空参数</button>
+<div class="hint">SSD 整组 µs 替代 io 的固定耗时。带宽 GB/s。算力填持续 TOPS / TFLOPS，覆盖对应 compute_us。未提供时使用文件中的独立计算估计。目标表缺值保留空白。示例可输入任意正 DDR 带宽试算。</div></details></article>
+<div id="cards" class="cards"></div>
+<article><h2>模型地图　·　40 层混合主干</h2>
+<div class="hint">输入 → 词嵌入 → 10 组「3 层 GDN + 1 层 QSA」→ 输出头 → 采样。每层均有 MoE。绿底 GDN，蓝底 QSA，橙线标记唯一 PLE 入口。</div>
+<div id="layers"></div><div id="layerinfo"></div></article>
+<article><h2>01　两路时间线</h2><div class="row"><select id="view"><option value="wall">采集时间</option><option value="target">目标建模</option></select><label><input id="zoom" type="checkbox" checked>放大第二层之前</label><div class="legend"><b class="ok">■ 主干</b><b style="color:#c47724">■ 查表旁路</b><span>┆消费截止点</span></div></div>
+<p id="compare"></p><div class="scroll" id="chart"></div><div id="detail"></div></article>
+<article><h2>02　逐段计算与访存</h2><div class="row"><button id="order">切换耗时排序</button><span class="hint">点击任意行查看输入数据、算子及诊断方向。对照列为同样本另一核数组的采集耗时。</span></div><div id="grid" class="scroll"></div><p class="hint">耗时 µs，读写 MB，带宽 GB/s，运算量 Gop，有效算力 T/s。有效算力以阶段墙钟为分母，混合精度不可直接相加。瓶颈为模型候选项。</p></article>
+<article><h2>03　带宽敏感性与查表风险</h2><div id="scan" class="scroll"></div><p class="hint">主线和旁路按前驱关系并行，窗口默认截至首层 MoE 输出。切换带宽时不自动改变 SSD 排队或 CPU 用时。完整测量还需计入 DMA 争用、实际就绪事件和多请求干扰。</p><a href="workbench.md">输入规范、算力校准与鲲鹏诊断清单</a></article>
+<article><h2>04　实测查表与窗口配对</h2><label class="btn">导入 E5 joined.csv<input id="joinfile" type="file" hidden accept=".csv"></label>　<a href="index.html#next">执行单</a> · <a href="data/windows.csv">窗口计划</a> · <a href="data/ready.csv">就绪记录</a>
+<p class="hint">本区独立使用文件中的窗口，不跟随上方参数变化。E5 按轨迹、场景、实验臂、阶段及缺失行数分组。可能超窗含确定超窗。旧表只报中值。失败与缺测不计入 P99，样本量不足时仅供排查。</p><div id="joinstats" class="scroll"></div></article></main>
+<script>
+/*MODEL*/
+const $=k=>document.getElementById(k),fmt=(n,d=2)=>n==null?'—':n.toFixed(d),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+const params={ddr:'DDR',hbm:'HBM',link:'跨池',int8:'INT8',vec:'Vector',bf16:'BF16',io:'SSD 整组 µs'}
+$('params').innerHTML=Object.entries(params).map(([k,v])=>'<label>'+v+'<input type="number" min="0" step="any" id="'+k+'" placeholder="待填"></label>').join('')
+let all=[],selected='hash',sorted=false,current,example=true
+function settings(){return {...Object.fromEntries(Object.keys(params).map(k=>[k,val($(k).value)])),serial:$('serial').checked,ddrEta:+$('ddrEta').value,hbmEta:+$('hbmEta').value}}
+function load(data,isDemo){
+ const gs=groups(data)
+ for(const g of gs)solve(g)
+ all=gs;example=isDemo
+ $('case').innerHTML=gs.map((g,i)=>'<option value="'+i+'">'+esc(g.key)+'</option>').join('')
+ $('notice').textContent=isDemo||data.some(r=>r.source==='synthetic')?'演示数据 · 人工构造，仅验证计算和交互，不代表性能':'已导入本地记录 · 未核验用核与计数域'
+ render()
+}
+function table(h,rows){return '<table><thead><tr>'+h.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+rows.map(([id,...a])=>'<tr data-key="'+esc(id)+'" class="'+(id===selected?'chosen':'')+'">'+a.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+function name(r){return esc((r.stage.match(/^L[0-9]+_/)?.[0]||'').replace('_',' ')+(stages[r.kind||r.stage]?.[0]||r.stage))}
+let layer=2
+function layerMap(rows){
+ $('layers').innerHTML=Array.from({length:40},(_,i)=>'<button data-layer="'+(i+1)+'" class="'+[(i+1)%4?'':'qsa',i===1?'hot':'',i+1===layer?'focus':''].join(' ')+'">'+(i+1)+'</button>').join('')
+ const group=rows.filter(r=>r.stage.startsWith('L'+layer+'_')||(layer===1&&['gdn','state','hc','moe'].includes(r.stage))||(layer===2&&r.stage==='ple'))
+ const desc=layer%4?'GDN · Q/K/V 投影 → 卷积 → 递归状态更新 → 门控与输出投影':'QSA · 16 个 Q 头、2 个 KV 头 → 索引选择 → 稀疏 KV 读取 → 注意力与输出投影'
+ $('layerinfo').innerHTML='<b>第 '+layer+' 层</b>　'+(layer===2?'PLE 行槽 → 投影、门控、短卷积 → ':'')+desc+' → 超连接与路由 → 8 个路由专家 + 1 个共享专家。<br><small>'+(group.length?'已有阶段（不代表整层）　'+group.map(r=>esc(r.stage)+' '+fmt(r.wall)+' µs').join('　'):'未单独采集本层，不从主干汇总时间均摊。')+'</small>'
+}
+function render(){
+ $('err').textContent=''
+ const g=all[+$('case').value],p=settings(),s=solve(g,p)
+ const matches=all.filter(x=>x.id===g.id&&x.mode!==g.mode)
+ const other=matches.length===1?solve(matches[0],p):null
+ current={sample:g.key,parameters:p,...s}
+ const rows=s.rows;layerMap(rows)
+ if(!rows.some(r=>r.stage===selected))selected=rows[0].stage
+ const target=$('view').value==='target',q=target?s.projected:s.observed
+ const cards=[['采集跨度',s.wall],['目标跨度',s.target],['窗口 W',q.W],['查表就绪 R',q.R],['暴露等待',q.late],['时间余量',q.margin]]
+ $('cards').innerHTML=cards.map(([k,v])=>'<div>'+k+' · µs<strong class="'+((k==='暴露等待'&&v>0||k==='时间余量'&&v<0)?'bad':'')+'">'+fmt(v)+'</strong></div>').join('')
+ const zoom=$('zoom').checked&&q.W!=null
+ const limit=zoom?Math.max(q.R,q.W)*1.05:target?s.target:s.wall
+ const scale=Math.max(1,limit||0)
+ const local=rows.filter(r=>!zoom||(!['ple','rest','head'].includes(r.kind||r.stage)&&(target?r.begin:r.start)<scale))
+ $('compare').textContent=(limit==null?'目标路径数据不全，请检查流量、算力与带宽。':'时间轴 0 – '+fmt(limit)+' µs。')+(other?' 另一核数组采集跨度 '+fmt(other.wall)+' µs。':' 无唯一配对核数组。')
+ $('chart').innerHTML=table(['阶段','起点 µs','相对 ID 起点','耗时 µs'],local.map(r=>{
+ const a=target?r.begin:r.start,d=target?r.dur:r.wall
+ const bar=a==null||d==null||limit==null?'':('<i class="'+(['hash','cache','io','ready'].includes(r.kind||r.stage)?'side':'')+'" style="left:'+100*a/scale+'%;width:'+100*d/scale+'%"></i>')
+ return [r.stage,name(r),fmt(a),'<div class="track">'+bar+(q.W==null||limit==null?'':'<span class="marker" style="left:'+100*q.W/scale+'%"></span>')+'</div>',fmt(d)]
+ }))
+ const list=sorted?[...rows].sort((a,b)=>b.wall-a.wall):rows
+ const div=(n,v)=>n===null?'—':fmt(n/v,3)
+ $('grid').innerHTML=table(['阶段','采集','对照','读','写','带宽','Gop','T/s','目标','瓶颈'],list.map(r=>[r.stage,name(r),fmt(r.wall),fmt(other?.rows.find(z=>z.stage===r.stage)?.wall),div(r.read,1e6),div(r.write,1e6),fmt(r.bw),div(r.ops,1e9),fmt(r.tops),fmt(r.dur),r.bound]))
+ const r=rows.find(x=>x.stage===selected),info=stages[r.kind||r.stage]||[]
+ $('detail').innerHTML='<b>'+name(r)+'　'+esc(r.stage)+'</b><p>'+esc(info[1])+'　'+esc(info[2])+'</p><p>计数域 '+esc(r.counter_domain)+' · '+esc(r.unit)+' · kernel 覆盖 '+fmt(val(r.covered_us))+' µs　'+esc(r.top_kernels)+'</p><p>目标分项 µs　'+Object.entries(r.demand).map(([k,v])=>k+' '+fmt(v)).join('　')+'　固定 '+fmt(r.fixed)+'</p><p>'+esc(info[3])+'</p>'
+ $('scan').innerHTML=table(['DDR 效率','HBM 效率','W µs','R µs','等待 µs','目标跨度 µs'],[1,.8,.6].flatMap(d=>(p.hbm?[1,.8,.6]:[1]).map(h=>{let z=solve(g,{...p,ddrEta:d,hbmEta:h}),x=z.projected;return ['',d*100+'%',p.hbm?h*100+'%':'—',fmt(x.W),fmt(x.R),fmt(x.late),fmt(z.target)]})))
+}
+function safe(fn){try{fn()}catch(e){$('err').textContent=e.message}}
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();safe(()=>load(f.name.endsWith('.json')?JSON.parse(t):parseCSV(t),false));e.target.value=''}
+$('demo').onclick=()=>load(parseCSV(sample),true)
+$('order').onclick=()=>{sorted=!sorted;safe(render)}
+$('clear').onclick=()=>{for(const k in params)$(k).value='';safe(render)}
+$('joinfile').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return
+ $('joinstats').textContent=''
+ try{const a=joinStats(parseCSV(await f.text()));if(!a.length)throw Error('无配对数据')
+ $('joinstats').innerHTML=table(['轨迹 / 场景 / 组 / 阶段 / 缺失行','计划','有效','失败','缺测','确定 %','可能 %','中值超窗 %','等待 P99 µs'],a.map(x=>['',esc(x.label),x.planned,x.n,x.failed,x.missing,fmt(x.definitePct),fmt(x.possiblePct),fmt(x.late),fmt(x.p99)]))}
+ catch(err){$('joinstats').textContent=err.message}e.target.value=''
+}
+document.oninput=e=>{if(!['file','joinfile'].includes(e.target.id))safe(render)}
+document.onclick=e=>{if(e.target.dataset.layer){layer=+e.target.dataset.layer;layerMap(current.rows)}const k=e.target.closest('tr')?.dataset.key;if(k){selected=k;safe(render)}}
+$('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(current,null,2)]));a.download='local-result.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)}
+load(parseCSV(sample),true)
+</script></html>
