@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 python3 - <<'PY'
 import subprocess,re
 from pathlib import Path
-pages={'README':'总计划','edge':'单 die 07','a2':'A2 探针','validation':'执行','next':'协议','capture':'采集','profiling':'映射','storage':'存储','acceptance':'验收','workbench':'建模'}
+pages={'README':'总计划','GUIDE':'指南','execution08':'专项 08','handoff':'交班','edge':'单 die 07','a2':'A2 探针','validation':'执行','next':'协议','capture':'采集','profiling':'映射','storage':'存储','acceptance':'验收','workbench':'建模'}
 html='''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Engram 双线实验计划</title>
 <style>
 body{margin:auto;max-width:1100px;padding:0 4% 8%;font:16px/1.75 system-ui;color:#183347;background:#f6f9fa}

@@ -1,0 +1,116 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engram 08 · 在线路径诊断</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f8;color:#153745;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#102f3d;color:white}main,header>div{max-width:1280px;padding:22px 4%;margin:auto}a{color:#96e2d5;text-decoration:none}
+.row,nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap}nav{justify-content:space-between}h1{font-size:26px;margin:12px 0 0}h2{font-size:18px;margin:0}p{margin:6px 0 10px;color:#506674}
+.btn,button,select{cursor:pointer;border:1px solid #bfd0d4;border-radius:6px;background:white;color:inherit;font:inherit;padding:7px 13px;max-width:100%}.btn{background:#087769;color:white;border:none}
+section,.tile{background:white;border:1px solid #dce6e9;border-radius:10px;padding:18px;margin:14px 0;min-width:0}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}.tile{border-top:3px solid #167d73;margin-bottom:0}
+.tile b{display:block;font-size:24px;overflow-wrap:anywhere}#flag{color:#874716;background:#fff0d6;border-radius:6px;padding:6px 12px}
+#error,.bad{color:#a73818}.scroll{overflow:auto}svg{min-width:680px;width:100%;display:block}svg text{fill:#355362;font:13px system-ui}
+table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:right;padding:8px 10px;border-bottom:1px solid #deeaed}
+th{font-size:12px;color:#526a76;background:#f3f7f8}td:first-child,th:first-child{text-align:left}small{color:#5e7480}summary{cursor:pointer}
+</style>
+<header><div><nav><b>EDGE ENGRAM　/　08</b><div class="row"><a href="index.html#GUIDE">使用指南</a><a href="edge.html">CPU / NPU 时间线与容量</a><a href="workbench.html">计算建模</a></div></nav><h1>在线路径诊断</h1>查找提交前阻塞、量化逐步改造的影响、比较冷页分布</div></header>
+<main><div class="row"><label class="btn">导入诊断 JSON<input hidden id="file" type="file" accept=".json" multiple></label><button id="demo">恢复合成示例</button><select id="choice" aria-label="选择报告"></select><b id="flag"></b></div>
+<p>支持多选 diagnose.py 生成的报告。所有计算在本机执行。07 版 edge_report.py 的文件请在时间线与容量页查看。</p>
+<div id="error" role="alert"></div><div id="cards"></div><div id="panels"></div></main>
+<script>
+'use strict'
+const $=id=>document.getElementById(id),esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const num=(v,d=1)=>Number.isFinite(v)?v.toFixed(d):'—',colors=['#06796c','#ba571e','#6056ac','#2174ad','#ae3970','#597641']
+const table=(heads,rows)=>'<div class="scroll"><table><thead><tr>'+heads.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+const panel=(title,desc,body)=>'<section><h2>'+esc(title)+'</h2><p>'+esc(desc)+'</p>'+body+'</section>'
+const card=(k,v)=>'<div class="tile">'+esc(k)+'<b>'+esc(v)+'</b></div>'
+const txt=(x,y,v,a='middle')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+a+'">'+esc(v)+'</text>'
+const line=(x,y,X,Y,c='#dbe6e9')=>'<line x1="'+x+'" y1="'+y+'" x2="'+X+'" y2="'+Y+'" stroke="'+c+'"/>'
+const svg=body=>'<div class="scroll"><svg viewBox="0 0 940 304">'+body+'</svg></div>'
+const labels={D0:'原查表',D1:'槽消费',D2:'取 Token',D3:'Hash',D4:'线程交接',D5:'DDR 读取',D6:'搬运',D7:'真实消费'}
+const parts={to_host:'Host 可见',prepare:'入队前',queue:'队列',worker:'工作线程',pack:'打包提交',transfer:'传输',release:'放行',to_entry:'图入口前',trunk:'图入口至 pre',wait:'显式等待'}
+const modes={ablation:'D0–D7 消融',baseline:'D0 / D7 基线',worker:'Worker 注入',gate:'放行注入'}
+function chart(data,water=false){
+ const all=data.flatMap(d=>d.points),xs=all.map(p=>p[0]),ys=all.map(p=>p[1])
+ const l=water?0:Math.min(...xs),r=water?1:Math.max(...xs),lo=Math.min(0,...ys),hi=Math.max(0,...ys)
+ const x=v=>90+795*(v-l)/(r-l||1),y=v=>247-207*(v-lo)/(hi-lo||1)
+ let s=''
+ for(let i=0;i<=4;i++){const v=lo+(hi-lo||1)*i/4;s+=line(75,y(v),910,y(v))+txt(66,y(v)+4,num(v),'end')}
+ s+=line(75,y(0),910,y(0),'#8ba0a8')
+ if(water){
+  const p=data[0].points,dx=820/p.length
+  for(let i=0;i<p.length;i++){
+   const a=80+dx*(i+.5),v=p[i][1],last=i?p[i-1][1]:0
+   if(i)s+=line(a-dx,y(last),a,y(last),'#849497')
+   s+='<rect x="'+(a-25)+'" y="'+Math.min(y(v),y(last))+'" width="50" height="'+Math.max(1,Math.abs(y(v)-y(last)))+'" rx="2" fill="'+(v>last?colors[1]:colors[0])+'"/>'
+   s+=txt(a,Math.min(y(v),y(last))-8,(v>last?'+':'')+num(v-last))+txt(a,273,p[i][0])+txt(a,294,labels[p[i][0]])
+  }
+ }else{
+  let prev=-100
+  for(const v of [...new Set(xs)].sort((a,b)=>a-b)){if(x(v)-prev>39){s+=txt(x(v),277,num(v,0));prev=x(v)}}
+  data.forEach(({points},i)=>{
+    const c=colors[i%colors.length]
+    s+='<g data-line="'+i+'"><polyline stroke="'+c+'" stroke-width="2.3" fill="none" points="'+points.map(([a,b])=>x(a)+','+y(b)).join(' ')+'"/>'
+    for(const [a,b] of points)s+='<circle cx="'+x(a)+'" cy="'+y(b)+'" r="3.7" fill="'+c+'"><title>'+esc(data[i].name+' '+num(a)+' / '+num(b))+'</title></circle>'
+    s+='</g>'
+  })
+ }
+ return svg(s)+(water?'':'<div class="row">'+data.map((d,i)=>'<button data-series="'+i+'" aria-pressed="true" style="color:'+colors[i%colors.length]+'">● '+esc(d.name)+'</button>').join('')+'<small>点击图例可单独隐藏或显示重合曲线</small></div>')
+}
+function experiment(e){
+ $('cards').innerHTML=card('诊断模式',modes[e.mode])+card('完整实验块',e.complete+' / '+e.planned)+card('失败或缺失',e.failures.length)
+ if(e.failures.length)return panel('暂停比较','保留失败记录，纠正后另开完整实验块。',table(['块','运行','原因'],e.failures.map(r=>[r.block,r.run,r.reason])))
+ const p=e.points,desc=e.case+' / '+e.device
+ if(e.mode==='ablation'||e.mode==='baseline'){
+ const ab=e.mode==='ablation'
+ return panel('ITL 差值瀑布图　·　µs / token',desc+'。以 D0 为零点。'+(ab?'每档标签为相邻方案的增量。':'只比较 D7 和 D0。')+'橙色为增加，绿色为减少。块间极差不代表置信区间。',
+   chart([{points:p.map(r=>[r.arm,r.mean-p[0].mean])}],true)+table(['方案','ITL 均值 ms','增量 µs','块差最小','块差最大','增量为正的块'],p.map(r=>[r.arm+' '+labels[r.arm],num(r.mean/1000,4),num(r.delta),num(r.low),num(r.high),r.positive])))}
+ const series=[['entry','图入口'],['wait','显式等待'],['delta','ITL'],['end','步末']]
+ return panel('注入响应　·　µs',desc+'。横轴为相对零档的设备放行时间变化，纵轴为各项增量。点按计划档位连接，若曲线折返，先查放行顺序和误差。',
+ chart(series.map(([key,name])=>({name,points:p.map(r=>[r.signal,r[key]])})))+
+ table(['计划延迟','Δ放行','放行误差界','Δ入口','Δpre','Δ等待','Δ步末','ΔITL'],p.map(r=>[r.delay,...['signal','error','entry','pre','wait','end','delta'].map(k=>num(r[k]))])))
+}
+function tail(r){
+ const rows=r.tails.flatMap(g=>g.spikes.map(s=>({...s,run:g.run,request:g.request,arm:g.arm}))).sort((a,b)=>Math.max(b.pre,b.wait)-Math.max(a.pre,a.wait))
+ const label=(s,k)=>s[k]?parts[s[k]]+' +'+num(s.excess[s[k]]):'—'
+ return panel('稳态 Decode 异常定位',rows.length+' / '+r.tails.reduce((n,g)=>n+g.samples,0)+' 步，Tpre 或显式等待超过 '+num(r.threshold,0)+' µs。候选段按同请求正常步中位数的正增量排序，不能直接归因。'+
+ '主干与读取可能并行。下表最多显示 100 个异常步。',table(['运行 / 请求','方案','步数','异常','最长连续'],r.tails.map(g=>[g.run+' / '+g.request,g.arm,g.samples,g.spikes.length,g.longest]))+
+ (rows.length?table(['运行 / 请求','步','Tpre µs','等待 µs','主干侧候选 µs','读取侧候选 µs'],rows.slice(0,100).map(s=>[s.run+' / '+s.request,s.step,num(s.pre),num(s.wait),label(s,'main'),label(s,'reader')])):''))
+}
+function sweeps(data){
+ let result=''
+ for(const [ph,name] of [['first','首块'],['next','续块'],['decode','Decode']]){
+ if(!data[0].points[0].phases[ph])continue
+ const series=data.map(s=>({name:s.policy+' / '+s.seed,points:s.points.map(p=>[100*p.ssd_bytes/s.table_bytes,100*p.phases[ph].zero_io/p.phases[ph].groups])}))
+ result+=panel(name+'　·　卸载比例与整组零读率','横轴为 SSD 占比 %，纵轴为整组零读率 %。比较相同训练、评估与分组的静态布局，未计动态缓存或在线开销。',chart(series)+
+ table(['策略 / 种子','SSD GiB','组数','应用块','最大块 / 组','整组零读 %','全中位置 %'],data.flatMap(s=>s.points.map(p=>{
+ const q=p.phases[ph];return [s.policy+' / '+s.seed,num(p.ssd_bytes/2**30,2),q.groups,q.blocks,q.max_blocks,num(100*q.zero_io/q.groups),num(100*q.full_tokens/q.tokens)]}))))
+ }
+ return result
+}
+let reports=[]
+function display(){
+ const r=reports[+$('choice').value]
+ $('cards').innerHTML='';$('panels').innerHTML=''
+ $('flag').textContent={demo:'合成示例 · 非实测',proxy:'代理机诊断',soc:'目标机诊断'}[r.platform]
+ $('panels').innerHTML=(r.experiment?experiment(r.experiment):'')+(r.tails.length?tail(r):'')+(r.sweeps.length?sweeps(r.sweeps):'')
+}
+function load(items){
+ if(!items.length||items.some(([n,r])=>r.schema!=='edge-8'||!['demo','proxy','soc'].includes(r.platform)))throw Error('请选择执行版 08 的诊断报告')
+ reports=items.map(i=>i[1]);$('choice').replaceChildren(...items.map(([n],i)=>new Option(n,i)));$('choice').value='0';$('error').textContent='';display()
+}
+function fail(e){$('cards').innerHTML='';$('panels').innerHTML='';$('flag').textContent='导入失败';$('error').textContent=e.message}
+$('panels').onclick=e=>{
+ const b=e.target.closest('button[data-series]')
+ if(!b)return
+ const line=b.closest('section').querySelector('g[data-line="'+b.dataset.series+'"]')
+ const hide=b.getAttribute('aria-pressed')==='true'
+ line.style.display=hide?'none':''
+ b.setAttribute('aria-pressed',String(!hide))
+ b.style.opacity=hide?'.55':'1'
+}
+$('file').onchange=async e=>{try{load(await Promise.all(Array.from(e.target.files,async f=>[f.name,JSON.parse(await f.text())])))}catch(x){fail(x)}finally{e.target.value=''}}
+$('choice').onchange=()=>{try{display()}catch(x){fail(x)}}
+const demos=[["示例 · 逐模块消融",{"schema":"edge-8","platform":"demo","experiment":{"mode":"ablation","case":"demo","device":"fake","planned":4,"complete":4,"failures":[],"points":[{"arm":"D0","delay":0,"mean":10000.0,"delta":0.0,"low":0.0,"high":0.0,"positive":0},{"arm":"D1","delay":0,"mean":10120.0,"delta":120.0,"low":120.0,"high":120.0,"positive":4},{"arm":"D2","delay":0,"mean":10880.0,"delta":760.0,"low":760.0,"high":760.0,"positive":4},{"arm":"D3","delay":0,"mean":10950.0,"delta":70.0,"low":70.0,"high":70.0,"positive":4},{"arm":"D4","delay":0,"mean":10900.0,"delta":-50.0,"low":-50.0,"high":-50.0,"positive":0},{"arm":"D5","delay":0,"mean":10920.0,"delta":20.0,"low":20.0,"high":20.0,"positive":4},{"arm":"D6","delay":0,"mean":11650.0,"delta":730.0,"low":730.0,"high":730.0,"positive":4},{"arm":"D7","delay":0,"mean":11750.0,"delta":100.0,"low":100.0,"high":100.0,"positive":4}],"total_delta":1750.0},"threshold":20000,"tails":[],"sweeps":[]}],["示例 · 前置阻塞",{"schema":"edge-8","platform":"demo","experiment":{"mode":"worker","case":"demo","device":"fake","planned":4,"complete":4,"failures":[],"points":[{"arm":"worker","delay":0,"mean":10000.0,"delta":0.0,"low":0.0,"high":0.0,"positive":0,"signal":0.0,"entry":0.0,"wait":0.0,"pre":0.0,"end":0.0,"error":16.0},{"arm":"worker","delay":50,"mean":10050.0,"delta":50.0,"low":50.0,"high":50.0,"positive":4,"signal":50.0,"entry":50.0,"wait":0.0,"pre":50.0,"end":50.0,"error":16.0},{"arm":"worker","delay":100,"mean":10100.0,"delta":100.0,"low":100.0,"high":100.0,"positive":4,"signal":100.0,"entry":100.0,"wait":0.0,"pre":100.0,"end":100.0,"error":16.0},{"arm":"worker","delay":200,"mean":10200.0,"delta":200.0,"low":200.0,"high":200.0,"positive":4,"signal":200.0,"entry":200.0,"wait":0.0,"pre":200.0,"end":200.0,"error":16.0},{"arm":"worker","delay":300,"mean":10300.0,"delta":300.0,"low":300.0,"high":300.0,"positive":4,"signal":300.0,"entry":300.0,"wait":0.0,"pre":300.0,"end":300.0,"error":16.0},{"arm":"worker","delay":500,"mean":10500.0,"delta":500.0,"low":500.0,"high":500.0,"positive":4,"signal":500.0,"entry":500.0,"wait":0.0,"pre":500.0,"end":500.0,"error":16.0},{"arm":"worker","delay":1000,"mean":11000.0,"delta":1000.0,"low":1000.0,"high":1000.0,"positive":4,"signal":1000.0,"entry":1000.0,"wait":0.0,"pre":1000.0,"end":1000.0,"error":16.0}],"total_delta":1000.0},"threshold":20000,"tails":[{"run":"worker-001-1","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-001-2","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-001-3","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-001-4","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-001-5","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-001-6","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-001-7","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-002-1","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-002-2","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-002-3","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-002-4","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-002-5","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-002-6","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-002-7","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-003-1","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-003-2","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-003-3","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-003-4","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-003-5","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-003-6","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-003-7","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-004-1","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-004-2","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-004-3","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-004-4","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-004-5","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-004-6","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]},{"run":"worker-004-7","request":"prompt","arm":"worker","samples":10,"longest":0,"spikes":[]}],"sweeps":[]}],["示例 · 延迟放行",{"schema":"edge-8","platform":"demo","experiment":{"mode":"gate","case":"demo","device":"fake","planned":4,"complete":4,"failures":[],"points":[{"arm":"gate","delay":0,"mean":10000.0,"delta":0.0,"low":0.0,"high":0.0,"positive":0,"signal":0.0,"entry":0.0,"wait":0.0,"pre":0.0,"end":0.0,"error":16.0},{"arm":"gate","delay":50,"mean":10000.0,"delta":0.0,"low":0.0,"high":0.0,"positive":0,"signal":50.0,"entry":0.0,"wait":0.0,"pre":0.0,"end":0.0,"error":16.0},{"arm":"gate","delay":100,"mean":10000.0,"delta":0.0,"low":0.0,"high":0.0,"positive":0,"signal":100.0,"entry":0.0,"wait":0.0,"pre":0.0,"end":0.0,"error":16.0},{"arm":"gate","delay":200,"mean":10000.0,"delta":0.0,"low":0.0,"high":0.0,"positive":0,"signal":200.0,"entry":0.0,"wait":0.0,"pre":0.0,"end":0.0,"error":16.0},{"arm":"gate","delay":300,"mean":10060.0,"delta":60.0,"low":60.0,"high":60.0,"positive":4,"signal":300.0,"entry":0.0,"wait":60.0,"pre":0.0,"end":60.0,"error":16.0},{"arm":"gate","delay":500,"mean":10260.0,"delta":260.0,"low":260.0,"high":260.0,"positive":4,"signal":500.0,"entry":0.0,"wait":260.0,"pre":0.0,"end":260.0,"error":16.0},{"arm":"gate","delay":1000,"mean":10760.0,"delta":760.0,"low":760.0,"high":760.0,"positive":4,"signal":1000.0,"entry":0.0,"wait":760.0,"pre":0.0,"end":760.0,"error":16.0}],"total_delta":760.0},"threshold":20000,"tails":[{"run":"gate-001-1","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-001-2","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-001-3","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-001-4","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-001-5","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-001-6","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-001-7","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-002-1","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-002-2","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-002-3","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-002-4","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-002-5","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-002-6","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-002-7","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-003-1","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-003-2","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-003-3","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-003-4","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-003-5","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-003-6","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-003-7","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-004-1","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-004-2","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-004-3","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-004-4","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-004-5","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-004-6","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]},{"run":"gate-004-7","request":"prompt","arm":"gate","samples":10,"longest":0,"spikes":[]}],"sweeps":[]}],["示例 · 异常步定位",{"schema":"edge-8","platform":"demo","experiment":null,"threshold":20000,"tails":[{"run":"demo","request":"tail","arm":"D7","samples":19,"longest":2,"spikes":[{"step":7,"pre":24500.0,"wait":10.0,"excess":{"to_host":0.0,"prepare":24000.0,"queue":0.0,"worker":0.0,"to_entry":24000.0,"trunk":0.0,"wait":0.0},"main":"to_entry","reader":"prepare"},{"step":8,"pre":24500.0,"wait":10.0,"excess":{"to_host":0.0,"prepare":24000.0,"queue":0.0,"worker":0.0,"to_entry":24000.0,"trunk":0.0,"wait":0.0},"main":"to_entry","reader":"prepare"},{"step":15,"pre":24500.0,"wait":10.0,"excess":{"to_host":0.0,"prepare":24000.0,"queue":0.0,"worker":0.0,"to_entry":24000.0,"trunk":0.0,"wait":0.0},"main":"to_entry","reader":"prepare"}]}],"sweeps":[]}]]
+$('demo').onclick=()=>load(demos)
+load(demos)
+</script></html>

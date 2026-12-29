@@ -6,12 +6,13 @@ import random
 from pathlib import Path
 
 from ple_groups import header, records, ROWS
+from tier_sweep import POLICIES
 
 
 def generate(a):
     source = json.loads(a.sweep.read_text())
     if (source['schema'] != 'edge-tier-1' or source['table_bytes'] != ROWS*128
-            or source['policy'] not in ('hot','control')):
+            or source['policy'] not in POLICIES):
         raise ValueError('unexpected tier sweep')
     sessions = {}
     for row in records(a.sessions,'edge_sessions'):
