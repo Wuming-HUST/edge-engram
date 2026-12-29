@@ -1,4 +1,4 @@
-"""Check calibrated TP2 A2 probe exports. This is not a device trace collector."""
+"""Check calibrated TP1/TP2 A2 probe exports. This is not a device trace collector."""
 import argparse
 import csv
 import re
@@ -10,7 +10,6 @@ from measure_window import key, save
 from ple_groups import header, records
 
 TRIALS = ('b1', 'early', 'near', 'late', 'b3')
-RANKS = ('0', '1')
 NUMBERS = 'slot generation seen_generation t0_ns eligible_ns data_ns signal_ns pre_ns post_ns consume_ns end_ns w_error_ns r_error_ns'.split()
 
 
@@ -32,14 +31,14 @@ def load_plan(path):
     return plan
 
 
-def load_samples(path, plan, repeats):
+def load_samples(path, plan, repeats, ranks):
     samples, identities, tickets, runs = {}, {}, set(), {}
     for row in records(path, 'probe'):
         idx, rank, trial = key(row), row['rank'], row['trial']
         rep = int(row['repeat'])
         tag = (idx, rank, rep, trial)
         require(idx in plan and plan[idx]['group_digest'] == row['group_digest']
-                and rank in RANKS and trial in TRIALS and 1 <= rep <= repeats
+                and rank in ranks and trial in TRIALS and 1 <= rep <= repeats
                 and tag not in samples, f'unexpected/duplicate sample or digest {tag}')
         require(row['status'] == 'ok' and all(x.strip() for x in row.values()),
                 f'missing or unsuccessful probe {tag}')
@@ -67,15 +66,16 @@ def load_samples(path, plan, repeats):
 
 def check(args):
     plan = load_plan(args.plan)
-    samples = load_samples(args.probe, plan, args.repeats)
+    ranks = tuple(map(str, range(args.tp)))
+    samples = load_samples(args.probe, plan, args.repeats, ranks)
     details, anchors, failed = [], defaultdict(list), []
     for idx, group in plan.items():
         for rep in range(1, args.repeats + 1):
             for trial in TRIALS:
-                pair = [samples.get((idx, rank, rep, trial)) for rank in RANKS]
-                require(all(pair) and pair[0]['run_id'] == pair[1]['run_id'],
-                        f'missing or mismatched TP2 observation {idx}/{rep}/{trial}')
-            for rank in RANKS:
+                pair = [samples.get((idx, rank, rep, trial)) for rank in ranks]
+                require(all(pair) and len({x['run_id'] for x in pair}) == 1,
+                        f'missing or mismatched TP{args.tp} observation {idx}/{rep}/{trial}')
+            for rank in ranks:
                 ref = samples[idx, rank, rep, 'b1']
                 w = ref['pre_ns'] - ref['t0_ns']
                 dw = ref['w_error_ns']
@@ -136,6 +136,7 @@ if __name__ == '__main__':
     parser.add_argument('plan', help='predeclared unsplit probe groups')
     parser.add_argument('probe', help='calibrated data/probe.csv format')
     parser.add_argument('out', type=Path)
+    parser.add_argument('--tp', type=int, choices=[1, 2], default=2)
     parser.add_argument('--repeats', type=int, default=3)
     for name in ('wait', 'drift', 'near'):
         parser.add_argument('--' + name + '-ns', required=True, type=int)

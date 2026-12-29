@@ -1,6 +1,6 @@
 # 工作台使用与限核校准
 
-**执行版 06**　[A2 开发与证据检查](a2.md) 在前，[本轮执行单](validation.md) 规定真实分组、双 rank 时间锚点和不确定性判据。原有命令保留作采集与诊断。
+**执行版 07**　[单 die 操作单](edge.md) · [容量与在线时间工作台](edge.html) · [设备打点](a2.md)。以下为通用方法，双 rank 示例仅用于 TP2 回归。
 
 [打开离线工作台](workbench.html) · [采集步骤](capture.md) · [阶段空表](data/stages.csv) · [合成示例](data/example.csv)
 

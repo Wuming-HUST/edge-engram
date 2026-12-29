@@ -47,10 +47,10 @@ class ProbeTest(unittest.TestCase):
                         pre_ns=t+w, post_ns=post, consume_ns=post+1, end_ns=post+100,
                         w_error_ns=10, r_error_ns=10, status='ok'))
 
-    def check_result(self, success=False):
+    def check_result(self, success=False, tp=2):
         write_file(self.probe, 'probe', self.rows)
         result = call('check_probe', self.plan, self.probe, self.out,
-                      '--wait-ns', '10', '--drift-ns', '30', '--near-ns', '15')
+                      '--tp', str(tp), '--wait-ns', '10', '--drift-ns', '30', '--near-ns', '15')
         self.assertEqual(result.returncode, 0 if success else 2, result.stderr)
         self.assertEqual((self.out/'anchors_1.csv').exists(), success)
 
@@ -108,3 +108,13 @@ class ProbeTest(unittest.TestCase):
     def test_failed(self):
         self.rows[2]['status'] = 'cancelled'
         self.check_result()
+
+    def test_single_die(self):
+        self.rows = [x for x in self.rows if x['rank'] == 0]
+        self.check_result(True, 1)
+        result = call('measure_window', self.plan, self.out/'anchors_1.csv', self.root/'win',
+                      '--scenario', 'test', '--arm', 'S3', '--ranks', '0')
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_tp1_rejects_extra_rank(self):
+        self.check_result(False, 1)

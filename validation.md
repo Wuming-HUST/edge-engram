@@ -1,18 +1,18 @@
-# 执行版 06 · PLE 存储与计算重叠验证
+# PLE 分组、注入与定时回放 · 执行版 07
 
 [当前进度](README.md) · [完整协议](next.md) · [设备采集](capture.md) · [存储对照](storage.md) · [动态工作台](workbench.md)
 
 **给内网 Agent 的任务。** 对 Qwen4-35B-A3B W4A8C8 的只读 INT8 Code 进行验证，Scale 保持原位置。先回答首块、续块、Decode 在哪一步赶不上消费，再判断直接读、128 MB 行缓存或提前预取哪种值得接入。只有真实模型在相同配置下的配对结果可以支持代理机性能结论。
 
-**本轮从 [A2 探针与验收](a2.md) 开始。** 第 2 节保留为回归操作。没有已校准的设备证据时，工作台只能演示，不能用模板或合成输入填补实测。
+**先执行 [单 die 计划](edge.md)。** 下文保留历史对账和细节。TP1 只导出 rank 0，双 rank 步骤仅适用于 TP2。严格持平筛选默认 0%，历史 5% 和 1% 仅用于敏感性。
 
 ## 1　按依赖执行，先保住已有成果
 
 |顺序|实验目的|实际操作与交付|未通过时|
 |---|---|---|---|
 |A · 已通过|E3/E4 三粒度对账|复用 7 份通过记录。仅输入、边界、布局、缓存算法或 reader 变更时重跑第 2 节|保留首个错误组和组前状态|
-|B 准备 · 当前|实现 A2|隔离开发同图常驻路径、设备采样、独立放行及导出器。先运行无卡自检|交付补丁与不能验证的具体接口，不重跑旧地址矩阵|
-|B · 独立实例|补 FULL_DECODE_ONLY 正确性与 E2|先验证探针逐步执行，再做 B0/B1/B2/B3。检查时钟、注入拐点和探针扰动|按阶段停在可证实边界。允许独立验证其他阶段|
+|B 准备 · 部分通过|TP1 固定轨迹常驻已接通|扩展通用请求历史与槽位复用，沿用同图诊断|先查源码、开关和生效路径|
+|B · 独立实例|补同设备 B0 与 E2|真实图 T=1 通过，补各桶和长请求。分开核验 Tpre 和 Wref|保留同域可测分段，不推断未知信号|
 |C · 独立盘|E3/E5 真实定时回放|按首块、续块、Decode 分别跑 S0/S3/S4，输出逐组就绪、排队和暴露区间|不能交付完整行槽时只报告 reader 微基准|
 |D · 真实模型|E7 判定端到端损失|同图 A1、A2、A3-IO、A4，无采集交替复验，恢复生产策略再配对|若 A2 已显著退化，先定位接入成本。错误和静默回退立即停止该臂|
 |E · 评审后|E6、E8|按资源模型重建目标时间轴，另做实机容量转吞吐|代理、推导和目标实机分列。目标参数缺失保留条件曲线|
@@ -144,7 +144,7 @@ python3 -B tools/ple_groups.py "$TRACE" "$BOUNDS" --cache-mb 128 --reset --actua
 ```bash
 # REF 为同一真实计划对应的 B1 锚点文件。下一次重复使用新目录
 python3 -B tools/measure_window.py "$OUT/s0_m0.csv" "${REF:?anchors.csv}" \
-  "$OUT/ref" --scenario bs1_cold --arm S3 --ranks 0 1
+  "$OUT/ref" --scenario bs1_cold --arm S3 --ranks 0
 ```
 
 只提供参考时输出 windows.csv 和 rank_detail.csv。`s0_m0.csv` 中 s0 指 split=0 保留真实组，与 DRAM 臂 S0 无关。正式 E5 先冻结此计划再读取候选结果。缺 rank、错误组、摘要冲突、参考已阻塞时禁止继续。若两个 rank 独立消费，分别对自己的截止点判定。若共享屏障，先按真实依赖求屏障所有必要输入的最晚就绪。不能默认使用两个 rank 的最大 R 减最小 W。
@@ -182,7 +182,7 @@ python3 -B tools/measure_window.py "$OUT/s0_m0.csv" "${REF:?anchors.csv}" \
 
 ```bash
 python3 -B tools/measure_window.py "$OUT/s0_m0.csv" "$REF" "$OUT/e5_s3" \
-    --scenario bs1_cold --arm S3 --ranks 0 1 --events "${EVENTS:?events.csv}"
+    --scenario bs1_cold --arm S3 --ranks 0 --events "${EVENTS:?events.csv}"
 cmp "$OUT/ref/windows.csv" "$OUT/e5_s3/windows.csv"
 group_dir="$OUT/e5_s3"
 python3 -B tools/join_windows.py "$group_dir/windows.csv" "$group_dir/ready.csv" \
@@ -221,12 +221,12 @@ node tools/calculate.js --join "$group_dir/joined.csv"
 # MIN_SESSIONS 在看候选数据前按试验设计及独立样本要求设定
 python3 -B tools/paired_effect.py "${PAIRS:?pairs.csv}" \
     --min-sessions "${MIN_SESSIONS:?predeclared sample floor}" \
-    --draws 10000 --seed 17 --margin-pct 5 > "$OUT/paired_effect.json"
+    --draws 10000 --seed 17 --margin-pct 0 > "$OUT/paired_effect.json"
 ```
 
 脚本先在每个会话内平均配对值，再让会话等权。时延损失 = 候选均值/基线均值−1，吞吐损失 = 1−候选均值/基线均值。以会话为单位同时重采样两臂，取 2.5% 和 97.5% 分位。它不估计全局 P99 或总量加权吞吐的区间。需要这两类指标时在每次重采样中重新合并会话原始数据计算。出现失败、缺失或两种顺序严重失衡时脚本返回 2，先审查失败原因。低于预注册会话数只给描述结果；满足数量也需检查独立性及留出集。
 
-**判断标准。** 业务 SLA 优先。缺少批准门槛时，5% 和 1% 只作为初筛和挑战线。各必选场景均检查正确性、失败率、积压、尾延迟、资源预算和目标统计量。区间上界不超过门槛仅表示该均值指标入围；下界超过门槛判该项未通过；跨线或缺样本则不确定。若 W 充足但主干恶化，查 CPU、共享 DDR、DMA 或提前同步。若首块失败而续块通过，先改首块与提前量。若直读满足约束，保留零缓存候选。若缓存有效，再细扫相邻更小档。仅用实测净释放做 E8 的 KV 扩容。按 [工作台说明](workbench.md) 验证代理模型后，再用目标的到达与资源约束重跑 E5，不能沿用代理绝对时延。
+**判断标准。** 业务 SLA 优先。缺少批准门槛时，5% 和 1% 仅作历史敏感性线。各必选场景均检查正确性、失败率、积压、尾延迟、资源预算和目标统计量。区间上界不超过门槛仅表示该均值指标入围；下界超过门槛判该项未通过；跨线或缺样本则不确定。若 W 充足但主干恶化，查 CPU、共享 DDR、DMA 或提前同步。若首块失败而续块通过，先改首块与提前量。若直读满足约束，保留零缓存候选。若缓存有效，再细扫相邻更小档。仅用实测净释放做 E8 的 KV 扩容。按 [工作台说明](workbench.md) 验证代理模型后，再用目标的到达与资源约束重跑 E5，不能沿用代理绝对时延。
 
 ## 6　交接格式与停止边界
 

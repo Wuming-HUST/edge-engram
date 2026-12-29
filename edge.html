@@ -1,0 +1,183 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Engram · 卸载容量与执行时间</title>
+<style>
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:#f3f6f7;color:#193543;font:14px/1.55 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#102f3d;color:white;padding:21px 4%}header>div,main{max-width:1450px;margin:auto}header a{color:#abebde;text-decoration:none}
+h1{font-size:26px;letter-spacing:.03em;margin:6px 0}h2{font-size:17px;margin:0 0 6px}h3{font-size:14px}main{padding:18px 3% 50px}
+section,.card{background:white;border:1px solid #dce5e8;border-radius:10px;padding:17px;margin-bottom:14px;min-width:0}
+.row,.bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.bar{justify-content:space-between}
+button,select,.btn,input{font:inherit;color:inherit;background:white;padding:7px 11px;border-radius:6px;border:1px solid #bacbd2;max-width:100%;cursor:pointer}
+.btn,.active{background:#086c63;border-color:#086c63;color:white}.cards,.split{display:grid;gap:14px;grid-template-columns:repeat(3,minmax(0,1fr))}.split{grid-template-columns:1.3fr 1fr}
+.card{border-top:3px solid #127b72}.card b{display:block;font-size:25px;font-weight:640;overflow-wrap:anywhere}
+.hint,small{color:#58717b}p{margin:6px 0 12px}#state{border-radius:6px;padding:6px 12px;background:#fff0d8;color:#78470c}#err{color:#ac3900}
+.scroll{overflow:auto}svg{min-width:490px;width:100%;display:block}svg text{font:12px system-ui;fill:#46616f}
+table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{padding:8px 10px;border-bottom:1px solid #e4ebed;text-align:right}th{background:#f2f6f7;font-size:12px;color:#46616f}td:first-child,th:first-child{text-align:left}
+tr.activeRow{background:#e2f3f0}tr.pick{cursor:pointer}tr.pick:hover{background:#eaf6f5}
+#tabs{margin:12px 0}#step{flex:1;accent-color:#0b756c}#trend{cursor:crosshair}.good{color:#097669}.warn{color:#b24d22}.dot{font-size:19px}
+@media(max-width:900px){.split,.cards{grid-template-columns:1fr}.cards{gap:0}.card{padding:11px}.card b{font-size:20px}h1{font-size:20px}}
+</style>
+<header><div><div class="bar"><span>EDGE ENGRAM　/　QWEN4 35B A3B</span><div class="row"><a href="workbench.html">计算与访存建模</a><a href="index.html#edge">执行版 07</a></div></div>
+<h1>DDR 常驻与 SSD 卸载评估</h1>固定 Scale 常驻，按 INT8 Code 统计卸载。只在本地读取文件。</div></header>
+<main>
+<div class="bar"><div class="row"><label class="btn">导入报告 JSON<input id="file" type="file" accept=".json" hidden></label><button id="demo">恢复合成示例</button></div><b id="state"></b></div>
+<div id="err" role="alert"></div><div id="tabs" class="row"><button id="capBtn">容量与性能</button><button id="flowBtn">逐步执行时间</button><button id="simBtn">离线读量</button></div>
+<div id="cap">
+<div id="cards" class="cards"></div>
+<section><div class="bar"><h2>01　性能代价与容量</h2><label>场景　<select id="scene"></select></label></div>
+<p class="hint" id="rule"></p><div class="split"><div><h3>性能损失与 95% 区间　·　正值表示退化</h3><div class="scroll" id="effects"></div></div><div><h3>卸载与净释放　·　GiB</h3><div class="scroll" id="net"></div></div></div>
+<div id="legend" class="row"></div></section>
+<section><h2>02　逐档核验</h2><p class="hint">点击候选查看全部场景。判定基于原始报告门槛。净释放取全部配对中最小的整机峰值差。缺失和失败不补零。</p><div class="scroll" id="cases"></div>
+<h3 id="detailTitle"></h3><div id="detail" class="scroll"></div><p class="hint">各指标只给逐项区间。占优候选须用独立留出会话复验，并另查绝对 SLA、长期稳定性与容量复用。代理机和建模结果不能作为目标 SoC 验收。</p></section>
+</div>
+<div id="flow" hidden><section><div class="bar"><h2>01　定位异常步</h2><select id="series"></select></div>
+<p id="units" class="hint"></p><div id="flowStats" class="row"></div>
+<div class="scroll" id="trend"></div><div class="row"><span style="color:#08786c">● 到达 wait 前</span><span style="color:#b15b18">● 数据就绪</span><span style="color:#5556aa">● 显式等待</span><span class="hint">横轴为当前序列的样本序号。点击曲线定位。</span></div>
+<div class="row"><button id="worst">到达最晚</button><button id="longwait">等待最长</button><input id="step" type="range" min="0" value="0"><b id="stepLabel"></b></div></section>
+<section><div class="bar"><h2>02　从 t0 开始的同一步时间线</h2><label><input id="zoom" type="checkbox" checked>聚焦至消费前后</label></div><div class="scroll" id="gantt"></div><p id="note"></p><div class="scroll" id="stages"></div>
+<p class="hint">各流可能并行，持续时间不能相加。数据到达、事件放行与消费者到达分别显示。图入口之前的延误不会出现在显式等待中。空白代表未采集。</p></section></div>
+<div id="sim" hidden><section><h2>离线静态分页　·　仅用于筛选实测档位</h2><p class="hint" id="simNote"></p><div class="scroll" id="blocks"></div><p>按原始消费组去重，行缓存关闭。零读组表示整个消费组不访问 SSD。表中没有设备时延、模型性能或实测净释放。</p></section></div>
+</main>
+<script>
+'use strict'
+const $=id=>document.getElementById(id), gib=2**30, fmt=(x,d=2)=>Number.isFinite(x)?x.toFixed(d):'—'
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const metrics=['ttft_ms','tpot_ms','tail_ms','tps'], labels=['TTFT','TPOT','尾延迟','吞吐'], colors=['#117770','#336cb2','#b66820','#7354a8']
+const names={within:'区间入围',uncertain:'跨线',above:'超限',incomplete:'证据不足'}, phases={first:'首块',next:'续块',transition:'首步过渡',decode:'稳态 Decode'}
+const table=(h,rows,click=false)=>'<table><thead><tr>'+h.map(t=>'<th>'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,i)=>'<tr '+(click?'class="pick" data-i="'+i+'"':'')+'>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
+const text=(x,y,s,a='middle')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+a+'">'+esc(s)+'</text>'
+const line=(x,y,z,w,c,d='')=>'<line x1="'+x+'" y1="'+y+'" x2="'+z+'" y2="'+w+'" stroke="'+c+'" stroke-dasharray="'+d+'"/>'
+const rect=(x,y,w,h,c)=>'<rect x="'+x+'" y="'+y+'" width="'+Math.max(1,w)+'" height="'+h+'" rx="2" fill="'+c+'"/>'
+const svg=(w,h,body)=>'<svg viewBox="0 0 '+w+' '+h+'">'+body+'</svg>'
+const options=(id,x)=>$(id).replaceChildren(...x.map((v,i)=>new Option(v,i)))
+let report, candidates, series, steps, idx=0
+function show(id){
+ for(const name of ['cap','flow','sim']){$(name).hidden=id!==name;$(name+'Btn').classList.toggle('active',name===id)}
+}
+for(const name of ['cap','flow','sim'])$(name+'Btn').onclick=()=>show(name)
+function renderCap(){
+ const scene=Number($('scene').value),n=candidates.length,h=54+64*n
+ const points=candidates.map(c=>c.scenarios[scene])
+ const vals=[0,report.margin,...points.flatMap(s=>Object.values(s.metrics).flatMap(m=>[m.loss,...(m.ci||[])]))]
+ const lo=Math.min(...vals)-0.2,hi=Math.max(...vals)+0.2,x=v=>118+(v-lo)/(hi-lo)*469
+ let a=line(x(report.margin),26,x(report.margin),h-10,'#bd431f','4 3')
+ for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4;a+=text(x(v),17,fmt(v,1)+'%')+line(x(v),25,x(v),h-10,'#d9e6e6')}
+ const nets=candidates.map(c=>c.min_net??0),left=Math.min(0,...nets),right=Math.max(report.table,...nets),z=v=>105+(v-left)/(right-left)*307
+ let b=line(z(0),25,z(0),h-10,'#9bafb2')
+ candidates.forEach((c,i)=>{
+   const y=36+i*64;a+=text(108,y+24,c.arm,'end')
+   metrics.forEach((m,j)=>{const d=points[i].metrics[m],ty=y+j*12;if(!d)return
+    if(d.ci)a+=line(x(d.ci[0]),ty,x(d.ci[1]),ty,colors[j])
+    a+='<circle cx="'+x(d.loss)+'" cy="'+ty+'" r="3.6" fill="'+colors[j]+'"><title>'+esc(labels[j]+' '+fmt(d.loss)+'%')+'</title></circle>'
+   })
+   b+=text(95,y+22,c.arm,'end')
+   ;[c.ssd_bytes,c.min_net].forEach((v,j)=>{if(v==null)return
+     b+=rect(Math.min(z(v),z(0)),y+j*19,Math.abs(z(v)-z(0)),13,j?(v<0?'#bb552d':'#117770'):'#a7bdca')+text(480,y+11+j*19,fmt(v/gib),'end')})
+ })
+ $('effects').innerHTML=svg(620,h,a);$('net').innerHTML=svg(500,h,b)
+ $('legend').innerHTML=labels.map((s,i)=>'<b style="color:'+colors[i]+'">● '+s+'</b>').join('')+'　┊ 损失门槛　　<span style="color:#657c91">■ SSD 表量</span>　<span class="good">■ 实测净释放</span>'
+ $('cases').innerHTML=table(['候选','SSD GiB','行缓存 MiB','最小净省 GiB','全场景','当前场景','会话 / 计划对','异常 / 缺失',...labels.map(x=>x+' 损失%')],candidates.map((c,i)=>{
+   const s=points[i];return [c.arm,fmt(c.ssd_bytes/gib),fmt(c.cache_bytes/2**20),c.min_net==null?'—':fmt(c.min_net/gib),names[c.state],names[s.state],s.sessions+' / '+s.planned,(s.failures.invalid||0)+' / '+(s.failures.missing||0),...metrics.map(m=>fmt(s.metrics[m]?.loss))]
+ }),true)
+ $('cases').onclick=e=>{const r=e.target.closest('tr.pick');if(r)detail(+r.dataset.i)}
+ detail(0)
+}
+function detail(i){
+ const c=candidates[i];$('detailTitle').textContent=c.arm+'　/　基线与候选均值'
+ document.querySelectorAll('#cases tr.pick').forEach((r,j)=>r.classList.toggle('activeRow',i===j))
+ $('detail').innerHTML=table(['场景','指标','基线','候选','损失 %','95% 下界','95% 上界','AB / BA'],c.scenarios.flatMap(s=>metrics.map((m,j)=>{
+ const d=s.metrics[m];return [s.name,labels[j]+(j===3?' tok/s':' ms'),fmt(d?.base,3),fmt(d?.test,3),fmt(d?.loss),fmt(d?.ci?.[0]),fmt(d?.ci?.[1]),(s.orders.AB||0)+' / '+(s.orders.BA||0)]
+ })))
+}
+function capacities(){
+ const ok=candidates.filter(c=>c.state==='within'&&c.min_net>0)
+ const most=ok.slice().sort((a,b)=>b.ssd_bytes-a.ssd_bytes||b.min_net-a.min_net)[0],best=ok.slice().sort((a,b)=>b.min_net-a.min_net||b.ssd_bytes-a.ssd_bytes)[0]
+ $('cards').innerHTML=[['INT8 Code 总量',fmt(report.table/gib,3)+' GiB','Scale 常驻，单列开销'],['最大入围卸载量',most?fmt(most.ssd_bytes/gib)+' GiB':'尚无入围档',most?.arm||'仅筛选净释放为正的档位'],['最佳保守净释放',best?fmt(best.min_net/gib)+' GiB':'—',best?.arm||'尚未验证']].map(([k,v,s])=>'<div class="card">'+k+'<b>'+v+'</b><small>'+esc(s)+'</small></div>').join('')
+ $('rule').textContent='损失上界 ≤ '+report.margin+'%　·　至少 '+report.min_sessions+' 个独立会话　·　所有必测场景和四项指标同时满足。灰蓝色表量与绿色净省单独比较。'
+ options('scene',candidates[0].scenarios.map(s=>s.name));$('scene').onchange=renderCap;renderCap()
+}
+function drawFlow(){
+ const r=steps[idx],t=r.us,n=steps.length
+ $('step').value=idx;$('stepLabel').textContent='step '+r.step+'　/　'+n+' 个样本'
+ const max=steps.reduce((m,p)=>Math.max(m,p.us.pre,p.wait,p.us.data||0),1)
+ const x=i=>72+i*880/Math.max(1,n-1),y=v=>185-v*163/max
+ let a=''
+ for(let i=0;i<=4;i++){const v=max*i/4;a+=text(65,y(v)+4,fmt(v,1),'end')+line(72,y(v),952,y(v),'#dee7ea')}
+ for(const [read,c] of [[p=>p.us.pre,'#08786c'],[p=>p.us.data,'#b15b18'],[p=>p.wait,'#5556aa']]){
+   let path='',start=true
+   steps.forEach((p,i)=>{const v=read(p);if(v==null){start=true;return}
+     path+=(start?'M':'L')+x(i)+','+y(v)+' ';start=false})
+   a+='<path fill="none" stroke="'+c+'" stroke-width="1.7" d="'+path+'"/>'
+   if(read(r)!=null)a+='<circle cx="'+x(idx)+'" cy="'+y(read(r))+'" r="4" fill="'+c+'"/>'
+ }
+ $('trend').innerHTML=svg(980,215,a+line(x(idx),18,x(idx),190,'#1a3647','3 3')+text(x(idx),205,idx+1))
+ const lanes=[['设备采样至 Host 可见','zero','host'],['历史与提交','host','enqueue'],['队列等待','enqueue','begin'],['查表 / 读盘 / 回填','begin','staged'],['打包与提交','staged','submit'],['传输至数据可见','submit','data'],['放行滞后','data','signal'],['下一图入口前','zero','entry'],['图入口至 wait 前','entry','pre'],['显式等待','pre','post'],['后续主干','post','end']]
+ const v={zero:0,...t},limit=Math.max(1,...Object.entries(v).filter(([k])=>!$('zoom').checked||k!=='end').map(e=>e[1]))
+ const pos=q=>180+q*690/limit
+ let b='',rows=[]
+ for(let i=0;i<=5;i++){const q=limit*i/5;b+=text(pos(q),19,fmt(q,1))+line(pos(q),30,pos(q),350,'#dae6e9')}
+ lanes.forEach(([name,k,l],i)=>{
+   const y=38+i*28;b+=text(168,y+13,name,'end')
+   const d=v[k]!=null&&v[l]!=null?v[l]-v[k]:null
+   if(d!=null&&v[k]<limit)b+=rect(pos(v[k]),y,pos(Math.min(limit,v[l]))-pos(v[k]),15,i<7?'#be742b':i===9?'#7354a8':'#08786c')
+   b+=text(973,y+13,fmt(d),'end');const durations=steps.flatMap(p=>{const a=k==='zero'?0:p.us[k],b=p.us[l];return a==null||b==null?[]:[b-a]}).sort((a,b)=>a-b)
+   const q=p=>durations[Math.ceil(p*durations.length)-1]
+   rows.push([name,fmt(v[k]),fmt(v[l]),fmt(d),durations.length,fmt(q(.5)),fmt(q(.95)),fmt(q(1))])
+ })
+ if(t.wref!=null)b+=line(pos(t.wref),28,pos(t.wref),346,'#bd431f','5 3')
+ $('gantt').innerHTML=svg(990,355,b);$('stages').innerHTML=table(['阶段','起点 µs','终点 µs','本步 µs','有效数','序列 P50','序列 P95','序列最大'],rows)
+ $('note').textContent='到达 wait 前 '+fmt(t.pre)+' µs　·　数据就绪 '+fmt(t.data)+' µs　·　实际放行 '+fmt(t.signal)+' µs　·　显式等待 '+fmt(r.wait)+' µs　·　参考窗口 '+fmt(t.wref)+' µs　·　'+({late:'确定超窗',on_time:'按时',uncertain:'误差内不确定'}[r.status]||'未判定超窗')
+}
+function selectRun(){
+ steps=series[+$('series').value]
+ const pre=steps.map(p=>p.us.pre).sort((a,b)=>a-b),mid=Math.floor(pre.length/2)
+ $('flowStats').textContent='到达 wait 前　中位 '+fmt((pre[mid]+pre[Math.floor((pre.length-1)/2)])/2)+' µs　/　最大 '+fmt(pre.at(-1))+' µs　·　有放行判据 '+steps.filter(p=>p.status).length+' 步'
+ $('step').max=steps.length-1;idx=0;drawFlow()
+}
+function flows(){
+ const m=new Map()
+ for(const s of report.steps){const k=JSON.stringify([s.run,s.request,s.arm,s.phase]);if(!m.has(k))m.set(k,[]);m.get(k).push(s)}
+ series=[...m.values()];options('series',series.map(([s])=>[s.run,s.request,s.arm,phases[s.phase]].join(' / ')))
+ $('units').textContent=report.tick_rate?'设备 tick 标称换算，µs。缺少校准，不能判断超窗。':'各步相对自身 t0，单位 µs。红色虚线为独立参考窗口（如有）。'
+ $('series').onchange=selectRun;$('step').oninput=e=>{idx=+e.target.value;drawFlow()}
+ $('zoom').onchange=drawFlow
+ $('trend').onclick=e=>{const box=$('trend').querySelector('svg').getBoundingClientRect();idx=Math.max(0,Math.min(steps.length-1,Math.round(((e.clientX-box.left)*980/box.width-72)/880*(steps.length-1))));drawFlow()}
+ for(const [id,f] of [['worst',p=>p.us.pre],['longwait',p=>p.wait]])$(id).onclick=()=>{idx=steps.reduce((i,p,j)=>f(p)>f(steps[i])?j:i,0);drawFlow()}
+ selectRun()
+}
+function load(r){
+ const platforms={proxy:'代理机 · 实验筛选',soc:'SoC · 实验筛选',model:'模型预测 · 不可验收',demo:'合成示例 · 非实测'}
+ if(r.schema!=='edge-7'||!Object.hasOwn(platforms,r.platform)||!Array.isArray(r.candidates)||!Array.isArray(r.steps))throw Error('请导入 edge_report.py 输出的 JSON')
+ $('tabs').hidden=false;report=r;candidates=r.candidates
+ const yes={cap:candidates.length,flow:r.steps.length,sim:r.sweep}
+ $('state').textContent=platforms[r.platform];$('err').textContent=''
+ for(const key of Object.keys(yes))$(key+'Btn').hidden=!yes[key]
+ const tab=Object.keys(yes).find(k=>yes[k]);if(!tab)throw Error('缺少可视化数据')
+ if(yes.cap)capacities()
+ if(yes.flow)flows()
+ if(yes.sim){
+   $('simNote').textContent='策略 '+r.sweep.policy+'　·　索引 '+fmt(r.sweep.index_bytes/2**20)+' MiB　·　表页 4 KiB'
+   $('blocks').innerHTML=table(['SSD GiB','DDR GiB','阶段','组数','应用块数','应用读取 GiB','最多块 / 组','零读组 %','全中位置 %'],r.sweep.points.flatMap(p=>Object.entries(p.phases).map(([k,v])=>[fmt(p.ssd_bytes/gib),fmt(p.ddr_pages*4096/gib),phases[k],v.groups,v.blocks,fmt(v.blocks/262144,4),v.max_blocks,fmt(v.zero_io/v.groups*100),fmt(v.full_tokens/v.tokens*100)])))
+ }
+ show(tab)
+}
+function demo(){
+ const tableBytes=20480458752
+ const candidates=[0,50,75,100].map((p,i)=>{
+  const size=tableBytes*p/100,scenarios=['交互短请求','长文冷启动'].map((name,k)=>{
+    const list=metrics.map((m,j)=>{const loss=[-.28,.06,.35,1.8][i]+k*i*.25+j*.1,base=[103,16,26,61][j]*(1+k*.2)
+      return [m,{loss,ci:[loss-.25,loss+.25],base,test:base*(1+loss*(j===3?-1:1)/100)}]})
+    return {name,state:['within','within',k?'uncertain':'within','above'][i],sessions:16,planned:32,orders:{AB:16,BA:16},failures:{},metrics:Object.fromEntries(list)}
+  })
+  return {arm:['DDR','SSD 50%','SSD 75%','SSD 100%'][i],ssd_bytes:size,cache_bytes:i?128000000:0,min_net:size-(i ? .35 : .05)*gib,state:['within','within','uncertain','above'][i],scenarios}
+ })
+ const steps=Array.from({length:96},(_,step)=>{
+  const lag=step===47?1200:step===76?485:0,d=540+130*Math.sin(step*.4)+lag,pre=940+Math.cos(step*.7)*55+lag*.7,signal=d+30,wait=Math.max(0,signal-pre)+3
+  return {run:'demo',arm:'SSD 50%',request:'case1',phase:'decode',step,wait,status:signal>960?'late':signal>920?'uncertain':'on_time',us:{host:80,enqueue:150,begin:190,staged:d-130,submit:d-90,data:d,signal,entry:330+lag*.7,pre,post:pre+wait,end:pre+wait+5200,wref:940}}
+ })
+ const points=candidates.map((c,i)=>({ssd_bytes:c.ssd_bytes,ddr_pages:(tableBytes-c.ssd_bytes)/4096,phases:{decode:{groups:96,tokens:96,blocks:[0,94,300,1250][i],max_blocks:[0,6,11,16][i],zero_io:[96,54,23,0][i],full_tokens:[96,54,23,0][i]}}}))
+ load({schema:'edge-7',platform:'demo',margin:1,min_sessions:16,table:tableBytes,candidates,steps,sweep:{points,policy:'hot',index_bytes:tableBytes/1024}})
+}
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{load(JSON.parse(await f.text()))}catch(err){$('err').textContent=err.message;for(const id of ['cap','flow','sim','tabs'])$(id).hidden=true;$('state').textContent='导入失败'}finally{e.target.value=''}}
+$('demo').onclick=demo
+demo()
+</script></html>

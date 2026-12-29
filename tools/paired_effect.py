@@ -9,6 +9,21 @@ from statistics import fmean
 from ple_groups import records
 
 
+def paired_interval(means, direction, draws, seed):
+    sign = 1 if direction == 'latency' else -1
+
+    def loss(sample):
+        a, b = map(fmean, zip(*sample))
+        return sign * (b/a - 1) * 100
+
+    if not draws:
+        return loss(means), None
+    rng = random.Random(seed)
+    draws = sorted(loss(rng.choices(means, k=len(means))) for _ in range(draws))
+    lo, hi = (draws[math.ceil(p*len(draws))-1] for p in (.025, .975))
+    return loss(means), (lo, hi)
+
+
 def evaluate(args):
     sessions = defaultdict(list)
     seen = set()
@@ -46,17 +61,11 @@ def evaluate(args):
         return 2
     # Each session gets equal weight regardless of repetitions.
     means = [tuple(map(fmean, zip(*sessions[s]))) for s in sorted(sessions)]
-    sign = 1 if config['direction'] == 'latency' else -1
-
-    def loss(sample):
-        a, b = map(fmean, zip(*sample))
-        return sign * (b/a - 1) * 100
-
-    result.update(loss_pct=loss(means), screening='descriptive_only')
-    if len(means) >= args.min_sessions:
-        rng = random.Random(args.seed)
-        draws = sorted(loss(rng.choices(means, k=len(means))) for _ in range(args.draws))
-        lo, hi = (draws[math.ceil(p*len(draws))-1] for p in (.025, .975))
+    point, interval = paired_interval(means, config['direction'],
+                                      args.draws if len(means) >= args.min_sessions else 0, args.seed)
+    result.update(loss_pct=point, screening='descriptive_only')
+    if interval:
+        lo, hi = interval
         result.update(ci95_pct=[lo, hi], screening=(
             'within_margin' if hi <= args.margin_pct else
             'above_margin' if lo > args.margin_pct else 'uncertain'))
