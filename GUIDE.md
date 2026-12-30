@@ -1,134 +1,114 @@
-# Edge Engram 08 使用指南
+# Edge Engram 09 · 内网 Agent 操作指南
 
-**本轮先回答一个问题：为什么 DDR Reader 的数据在消费前已就绪，生成却明显变慢？** 先做同设备的两臂对照，定位在哪一步推迟了下一张图。同时准备独立的 SSD 热点页评估，不重复旧的分组对账。
+[实验计划与判断标准](execution09.md) · [代码改造与打点](implementation09.md) · [本轮工作台](round09.html) · [交班](handoff.md) · [08 工具命令](guide08.md)
 
-[专项实验设计](execution08.md) · [进度](README.md) · [诊断工作台](diagnosis.html) · [容量与时间线](edge.html) · [07 验收协议](edge.md)
+## 1　直接交给 Agent
 
-## 1　交给内网 Agent 的指令
+> 先读 AGENTS.md、execution09.md、implementation09.md。核对内网 08 归档、允许使用的设备与新窗口。未经新窗口不启服务。保留原服务。在隔离副本先完成三项最小试验，分别是设备按槽回收小图、在线提前取 Token 和 CPU Hash、原生供数同时真实 SSD 旁路。没有安全供数时仍可跑后两项。没有提前点时按原 observed 发起真实旁路。三项都给证据或具体阻塞后再扩大重复。不得用 synthetic、离线回放或全局同步关闭的旧候选替代。按下列命令生成计划，接入私有 runner 后采集。最后交付成功与失败清单、原始索引、诊断 JSON、代码摘要及恢复结果。
 
-> 阅读 AGENTS.md 和执行版 08。在隔离副本固定单 die、TP1、BS1、关闭 MTP 和前缀复用，先验证变长请求的历史状态、输出 ID、开关与图命中。复用 07 已跑通的同步对照。执行 D0/D7 随机反序块，复现差距后执行 D0–D7 消融。分别解释预置固定成本和在线增量，最大的增量须反向移除复测。独立小图通过后再试 O2-v2，切勿直接重试 O2-v1。没有设备窗口时先完成适配、自测和分页准备。每阶段提交证据与失败记录，不用缺失值推测性能。最后分别给出主干和读取两条时间线、首个异常段及下一项能改变决策的实验。
+## 2　准备与自测
 
-## 2　拉取与自检
-
-在新的工作副本中运行。已有内网补丁时先保留它们，另建工作树对照。以下命令均在仓库根目录运行。只需 Python 3.10+ 标准库、Node 18+ 和 C++17 编译器。打开已有 HTML 无需 Pandoc。
+在新工作树操作，保留 08 内网补丁。Python 3.10+ 标准库、Node 18+、Linux C++17。预生成 HTML 可直接打开。命令均从仓库根目录执行。
 
 ```bash
 git clone https://github.com/Wuming-HUST/edge-engram.git
 cd edge-engram
 set -euo pipefail
-OUT="$(mktemp -d "${TMPDIR:-/tmp}/edge08.XXXXXXXX")"
-printf '测试输出 %s\n' "$OUT"
+OUT="$(mktemp -d "${TMPDIR:-/tmp}/edge09.XXXXXXXX")"
+echo "$OUT"
 git rev-parse HEAD > "$OUT/revision"
 python3 -B -m unittest discover -s tests
 python3 -B tests/check.py
 node tests/model.js
 node tests/edge.js
 node tests/diagnosis.js
-c++ -std=c++17 -Wall -Wextra -Werror -pthread tests/a2_slot.cpp -o "$OUT/slot"
-"$OUT/slot"
-c++ -std=c++17 -Wall -Wextra -Werror tests/edge_layout.cpp -o "$OUT/layout"
-"$OUT/layout"
-python3 -B tools/demo08.py "$OUT/demo"
+node tests/round09.js
+for name in a2_slot edge_layout; do
+  c++ -std=c++17 -Wall -Wextra -Werror -pthread "tests/$name.cpp" -o "$OUT/$name"
+  "$OUT/$name"
+done
+python3 -B tools/demo09.py "$OUT/demo"
 ```
 
-本机双击 `diagnosis.html`。默认演示消融、提前阻塞、延迟放行和异常步。可以多选导入 `$OUT/demo` 根目录的 JSON，切换查看。演示数据只用于检查工具。正式实验把 OUT 换成新的持久化内网目录，保留 revision 和启动清单。
-
-## 3　第一次上卡只做最小对照
-
-先执行 [正确性和资源检查](execution08.md)。下列命令生成实验清单与空表，不会启动模型。device 填同一设备的匿名标识，case 绑定提示、权重、采样、热身策略、图桶和资源设置。每次使用新输出目录。
+打开 [round09.html](round09.html)，导入 `$OUT/demo/demo.json`。该文件由 CLI 生成，演示所有视图，不能作为实测。另在支持稀疏文件和 O_DIRECT 的**独立临时目录**验证真实系统调用。测试只新建一个逻辑大小约 19.074 GiB、写入三页的稀疏文件，正常退出自动移除。禁止传入权重文件。
 
 ```bash
-python3 -B tools/diagnose.py init "$OUT/base" --mode baseline \
-  --case short256 --device dieA --blocks 4 --tokens 256 --seed 17
+c++ -std=c++17 -O2 -Wall -Wextra -Werror tests/decode_shadow.cpp -o "$OUT/shadow_test"
+"$OUT/shadow_test" "$OUT/fixture.i8"
 ```
 
-按 plan.csv 文件顺序执行。四个块共八次测量。每块内 D0、D7 各一次，下一块用相反顺序。两臂同样预热，另记冷启动。让内网 runner 从运行事实独立填写 results.csv，已有标识也要核实，不能直接复制预期值当证据。
+正式运行把 OUT 改为新建的持久化内网路径，写入 revision。定位内网加载文件。以下 ARCHIVE 指 08 归档根，GRAPH 和 SAMPLER 指实际安装路径。脚本只解析 AST，不导入框架，不安装补丁。
 
-|字段|填写方法|
+```bash
+python3 -B tools/map09.py "$OUT/source_map.json" \
+  "$ARCHIVE/execution08/o1/a2_o1_runtime.py" \
+  "$ARCHIVE/execution08/lead_tools/o1live/a2_o1_bridge.py" \
+  "$ARCHIVE/execution08/lead_tools/run_base_trial.py" "$GRAPH" "$SAMPLER"
+```
+
+检查输出每项的实际路径、SHA 和 hits（行号、作用域、调用或定义）。匹配仅提供线索，需人工核对动态绑定、流和图捕获。按 [代码方案](implementation09.md) 修改内网隔离副本。公共脚本不会启动模型，也不会替你修改内网源码。
+
+## 3　优先采集三份证据
+
+本节每种 CSV 独立处理。使用 data 中同名模板，表头和列顺序保持一致。报告写入新文件，退出 2 时查看 stderr 或 JSON 的 incomplete，禁止引用上次输出。退出 0 只说明结构及该脚本所检项目通过。每个文件另存服务端请求 ID、版本、设备、实际路径、权重、页表、时钟、原始记录与 CSV 摘要的关联清单。
+
+### A　安全回收小图
+
+[数据模板](data/r09_slots.csv)。每个进程一份，从空池开始，按 reserve 顺序，每张票一行。ticket 全局唯一，slot 为物理槽，generation 从 1 逐代加一。四列 seq 来自同一递增序列器，不能重复。case 分别写 normal、late、cancel、timeout、stale、poison。canary_ok=1 表示验证正确代次与字节，stale_writes 为旧回调实际写入次数。按 09 计划保存额外设备事件与取消证明。TICKETS 从独立调度清单取，不能以已收到行数代替。
+
+```bash
+python3 -B tools/round09.py report "$OUT/slots.json" --platform proxy \
+  --slots "$OUT/slots.csv" --tickets "${TICKETS:?planned ticket count}"
+```
+
+### B / C　提前 Hash 和真实读盘
+
+[数据模板](data/r09_shadow.csv)。一次固定输出请求一份，关联真实 forward 序号，首步 0 为过渡，其后稳态。256 输出常规生成 255 条，512 输出 511 条。先用该固定路径，取消和提前停止另按真实调度清单计数。无有效样本的步也必须保留，status 填 drop、timeout、invalid 等。首步与稳态都参与缺失检查。
+
+|字段|来源|
 |---|---|
-|run、case、device、arm、delay_us、position|对应 plan.csv 的运行、场景、实际设备、实际路径、计划档位和块内实际顺序。不能换设备后沿用原标签|
-|status|成功写 ok。失败写 timeout、bad_ids、wrong_path 等。后续未跑的行可留空|
-|ids_ok、path_ok|逐 token ID 正确且长度一致填 1。确认对应补丁、执行次数和消费者生效才将 path_ok 填 1。其他情况填 0|
-|probe|无采集基线和消融填 0，单独注入诊断填 1|
-|output_tokens、itl_count、itl_sum_ns|实际输出个数、服务端有效间隔数、间隔总和的整数 ns。固定 256 输出须有 255 个间隔。确认仅一个完成请求，计数器未重置，sum 若为秒先乘 10⁹ 后取整|
-|signal_error_ns|仅注入填写。该 run 内实际放行相对 t0 的已校准误差上界，取各稳态步上界最大值。无依据不能填 0|
+|status、ids_ok|成功填 ok。当前 token、历史、16 行与真值一致填 1|
+|visible_ns、hash_ns、observed_ns|同一 Host 单调时钟，分别为提前路径 token 首次可用、CPU 算完行号、原 observed 路径可读。若退到原输入，visible=observed，禁止伪造提前量|
+|enqueue_ns、begin_ns、done_ns|旁路入队、worker 接手、Host 冷行读取和回填完成。包括本任务必要的准备。单独记录 pread 时间|
+|pages、read_bytes、bytes_ok、direct|组内去重后实际读页数、成功应用读取字节、冷行核验和真实 O_DIRECT 模式标志。成功写 1。保留独立的页号清单、请求数与块层计数|
+|deadline_ns、error_ns|映射到 Host 同一时钟的独立截止点绝对值及总误差上界。无界两项均留空。不得直接填写相对 Wref 或在线 pre|
+
+TAP 从 enqueue_ns 起全部留空。SHADOW 最少一次非零直接读。0% 负对照只检查零读，若作为实读报告提交会被标 incomplete。旁路数据绝不参与模型输出。
 
 ```bash
-python3 -B tools/diagnose.py report "$OUT/base.json" --platform proxy \
-  --plan "$OUT/base/plan.csv" --results "$OUT/base/results.csv"
-```
-
-若完整 D7 退化可复现，进入消融。若不能，先检查设备时段、热身、路径与图桶。四块只用于方向检查，正式结论另做会话级确认。失败或缺失会返回 2，若生成 JSON 则保留原因并禁止输出瀑布图。格式错误时看 stderr。不得覆盖旧结果。
-
-## 4　消融、异常步与注入
-
-```bash
-python3 -B tools/diagnose.py init "$OUT/ab" --mode ablation \
-  --case short256 --device dieA --blocks 4
-# 按 execution08.md 的 D0–D7 定义接入并采完 32 次无探针测量后再运行
-python3 -B tools/diagnose.py report "$OUT/ab.json" --platform proxy \
-  --plan "$OUT/ab/plan.csv" --results "$OUT/ab/results.csv"
-```
-
-时间线独立采集。复用 [edge_flow.csv](data/edge_flow.csv) 和 [字段说明](edge.md)。按 run、request、arm、phase、step 去重。每段为同一时域的整数 ns，缺字段留空。只有设备 tick 时先用 07 的标称换算模式，不能直接当 ns 填进 08。以下阈值为 20 ms 的排查示例，按场景预注册。
-
-```bash
-python3 -B tools/diagnose.py report "$OUT/tails.json" --platform proxy \
-  --flow "${FLOW:?calibrated edge_flow.csv}" --tail-us 20000
-python3 -B tools/edge_report.py "$OUT/timeline.json" --platform proxy \
-  --flow "$FLOW" --min-sessions 2
-```
-
-在诊断页找异常 run 和 step，再在 edge.html 打开 timeline.json 复查同一步。少于三个同请求正常步时不排序可疑段。未采到的字段和缺失步单独登记，工具无法自动证明整条时间线完整。
-
-**仅在小图门禁通过后执行**。worker 与 gate 各用独立 case，单独跑一套 0～1000 µs 计划。每档一次完整请求，按同一设置逐步延迟；先用独立单步试验证明因果。给未跑的档位留失败记录。
-
-```bash
-for mode in worker gate; do
-  python3 -B tools/diagnose.py init "$OUT/$mode" --mode "$mode" \
-    --case "short256-$mode" --device dieA --blocks 4
-done
-# 采完后，每个目录放一份 events.csv，使用 edge_flow.csv 表头
-for mode in worker gate; do
-  python3 -B tools/diagnose.py report "$OUT/$mode.json" --platform proxy \
-    --plan "$OUT/$mode/plan.csv" --results "$OUT/$mode/results.csv" \
-    --flow "$OUT/$mode/events.csv"
+for mode in tap shadow; do
+  python3 -B tools/round09.py report "$OUT/$mode.json" --platform proxy \
+    --trace "$OUT/$mode.csv" --mode "$mode" --steps 255
 done
 ```
 
-events.csv 的 arm 与 run 和计划对应。首个生成前向即过渡步用 transition/0，稳态用 decode/1…254。每 run 仅一个请求。稳态必须记录 t0、entry、pre、post、data、signal、end。输出 ITL 仍含过渡间隔，交班时另报稳态。实际放行无法界定时只提交时间线和失败原因，不能拿 Host 计划时间代替设备信号。
+只采到一项时单独执行对应命令。报告中的旁路统计为 Host 端结果。早于参考截止点只能进入后续设备消费验证。
 
-## 5　独立开展 SSD 页表分析
+## 4　交叉对照和 512 分段
 
-先准备训练与评估各自的真实有序行号、实际分组和来源清单，见 [分组协议](validation.md)。两个集合按来源会话分离，禁止长文切片泄漏。只有 Prefill 时只运行 control、hot，保留其余策略为待测。
+先做同一冻结提示。各时间块内有两种长度和两臂，4 块共 16 次测量。第一组在 A 通过后运行。若 A 尚未通过，先用 D0/TAP 或 TAP/SHADOW。SAFE/EARLY、D0/LIFE 等使用新目录。正式试验按独立会话另做 [07 配对验收](edge.md)。
 
 ```bash
-policies=(control hot decode bundle)  # 只有 Prefill 时改为 (control hot)
-sweeps=()
-for policy in "${policies[@]}"; do
-  python3 -B tools/tier_sweep.py "$TRAIN" "$TRAIN_BOUNDS" "$EVAL" "$EVAL_BOUNDS" \
-    "$OUT/$policy" --policy "$policy" --seed 17
-  "$OUT/layout" "$OUT/$policy/page_rank.u32le"
-  sweeps+=("$OUT/$policy/sweep.json")
-done
-python3 -B tools/diagnose.py report "$OUT/layouts.json" --platform proxy \
-  --sweep "${sweeps[@]}"
+python3 -B tools/round09.py init "$OUT/pair" --base D0 --candidate SAFE \
+  --device dieA --case fixed01 --blocks 4 --seed 17
+python3 -B tools/round09.py init "$OUT/profile" --base D0 --candidate SAFE \
+  --device dieA --case fixed01 --blocks 4 --seed 19 --probe
+sha256sum "$OUT"/{pair,profile}/plan.json > "$OUT/frozen.sha256"
 ```
 
-有训练集的逐组超窗下界后再加 deadline，见 [策略定义](execution08.md)。旧 JSON 缺少摘要，使用新版重算。至少换三组预注册种子，并检查按业务、按请求等权和总量加权是否一致。由同一份布局结果生成 [容量矩阵](edge.md)，不要把预测页数写入实测列。
+**此处必须由内网执行器上卡。** 按 plan.json 的 rows 顺序逐项执行。表内预填的身份仅是计划，按实际运行事实独立核对并回写。保持同等热身，首轮冷启动单列。禁止跨 die 拼接、删除失败或择优重排。
 
-## 6　报告如何交接
+- [runs.csv](data/r09_runs.csv) 每次一行，记录实际运行顺序、配置与输出数。status=ok、path_ok=1、ids_ok=1 仅在完整验证后写入。probe 为 0 或 1。两列 SHA-256 对完整输出和前 256 个输出 ID 计算，按原顺序小端 uint32 连续打包。独立 D0 golden 要验证整个 512。itl_count=N−1，itl_sum_ns 为该请求服务端间隔总和，确认无并行污染和计数器重置。
+- [steps.csv](data/r09_steps.csv) 仅 probe 轮填写。每个 run 的 step 从 1 到 N−1，1 对应第 1→2 个输出。逐项使用同源服务端间隔的整数 ns，合计与 runs 表允许最多 N ns 舍入差。无法采集时仅报无探针结果，禁止用 Prometheus 均值伪造逐步值。
+- 文件格式错误会中止处理。原始证据和失败行一律留存。脚本按配对块输出方向和大小，不给单提示签发统计验收。
 
-|文件|打开方式|回答的问题|
-|---|---|---|
-|base、ab、worker、gate、tails、layouts 的 JSON|diagnosis.html|差距在哪里、能否重叠、优先复查哪一步、哪种策略适合上卡|
-|timeline.json、07 配对容量报告|edge.html|同一步的执行时间与容量入围档|
-|真实阶段 CSV|workbench.html|目标资源映射及敏感性|
+```bash
+sha256sum -c "$OUT/frozen.sha256"
+for mode in pair profile; do
+  python3 -B tools/round09.py report "$OUT/$mode.json" --platform proxy --paired "$OUT/$mode"
+done
+```
 
-每次按以下格式交班，未完成项填 unknown。日志与绝对时延留内网。
+## 5　交班与后续工具
 
-- 结论 / 证据范围 / 首个失败条件 / 是否可进入下一阶段。
-- 版本、设备、运行顺序、热身、有效与失败分母、命令、原始事件入口。
-- D7 相对 D0 的差距、最大相邻增量、反向移除结果、入口和等待如何变化。
-- DDR 优化、SSD 读量和容量验收分表报告。注明实机、代理、回放或合成。
-- 归档补丁与恢复记录，列出下一项可证伪实验。运行记录模板见 [handoff.md](handoff.md)。
+[09 工作台](round09.html) 多选导入上述各份 JSON。旧 [08 诊断](diagnosis.html) 继续处理 D0–D7、worker/gate 注入与异常步。[时间线及容量](edge.html) 继续使用 edge_report.py 的报告。[计算建模](workbench.html) 单独校准目标芯片。按 [交班模板](handoff.md) 填证据与下一决策。新代码只保留在批准的实验副本及内网归档，检查恢复、服务和未完成票。

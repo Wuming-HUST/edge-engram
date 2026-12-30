@@ -1,6 +1,6 @@
 # 执行版 07 · 单 die 的 DDR 与 SSD 容量实验
 
-执行版 08 已接管当前优先级和 O2 路径，见 [使用指南](GUIDE.md) 和 [专项实验](execution08.md)。本页保留数据合同、时间线和容量验收。
+当前优先级和 O2 路径见 [使用指南](GUIDE.md) 和 [09 专项实验](execution09.md)。本页保留数据合同、时间线和容量验收。
 
 [进度](README.md) · [离线工作台](edge.html) · [推理资源建模](workbench.html) · [A2 设备锚点](a2.md) · [历史对照](validation.md)
 

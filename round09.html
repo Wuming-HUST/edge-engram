@@ -1,0 +1,114 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Edge Engram 09 · 安全回收与 SSD 旁路</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#153440;background:#f3f6f8;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#123544;color:white}main,header>div{max-width:1220px;margin:auto;padding:22px 4%}nav,.bar,.key{display:flex;align-items:center;gap:12px;flex-wrap:wrap}nav{justify-content:space-between;letter-spacing:.04em}
+a{color:#9ee1d7;text-decoration:none}h1{font-size:26px;margin:15px 0 0}h2{font-size:18px;margin:0}h3{font-size:15px;margin:14px 0 0}
+button,label,select,.tag{padding:7px 13px;border-radius:7px;border:1px solid #cbd9df;background:white;color:inherit;cursor:pointer;font:inherit;max-width:100%}
+label{background:#087369;color:white;border:0}.tag{color:#86510f;background:#fff2d8;cursor:default;border:0}
+section,.tile{border-radius:12px;border:1px solid #dce5e8;background:white;padding:18px;margin:16px 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-top:14px}.tile{background:#f2f8f8;margin:0;padding:12px 16px;border:none}.tile strong{font-size:23px;display:block;overflow-wrap:anywhere}
+p{color:#526a78;margin:6px 0}.warn{color:#9a3f22;background:#fff0e7;padding:10px 14px;border-radius:8px}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{border-bottom:1px solid #e0e8eb;padding:9px 13px;text-align:right}th{font-size:13px;color:#506a75;background:#f5f8fa}th:first-child,td:first-child{text-align:left}
+svg{display:block;min-width:610px;width:100%;max-height:310px}svg text{fill:#324d5c;font:13px system-ui}
+.key{justify-content:center;font-size:13px}.key span{border-left:10px solid;padding-left:6px}
+</style>
+<header><div><nav><b>EDGE ENGRAM　 /　 09</b><div class="bar"><a href="index.html#GUIDE">操作指南</a><a href="diagnosis.html">消融与注入</a><a href="edge.html">时间线与容量</a><a href="workbench.html">计算建模</a></div></nav>
+<h1>安全回收、生成时延与 SSD 旁路</h1>单 die · TP1 · BS1　｜　按配对块、槽位代次和真实缺页数复核实验</div></header>
+<main><div class="bar"><label>导入 09 报告<input id="upload" type="file" accept=".json" multiple hidden></label><button id="reset">查看合成示例</button><select id="pick" aria-label="报告"></select><b id="label" class="tag"></b></div>
+<p>多选 round09.py 生成的 JSON，逐份切换。文件只在本机读取。不同报告的样本不自动合并。</p>
+<div id="error" role="alert"></div><div id="view"></div></main>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const fmt=(x,d=1)=>Number.isFinite(x)?x.toFixed(d):'—'
+const note=s=>'<p>'+esc(s)+'</p>'
+const warn=s=>'<p class="warn">'+esc(s)+'</p>'
+const cards=items=>'<div class="tiles">'+items.map(([k,v])=>'<div class="tile">'+esc(k)+'<strong>'+esc(v)+'</strong></div>').join('')+'</div>'
+const section=(title,body)=>'<section><h2>'+esc(title)+'</h2>'+body+'</section>'
+const table=(head,rows)=>'<div class="scroll"><table><thead><tr>'+head.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+const colors=['#08796b','#c36128','#6c5ba4']
+function bars(labels,series){
+ const values=series.flatMap(s=>s[1])
+ if(!values.length)return ''
+ if(!values.every(Number.isFinite))throw Error('图表缺少数值')
+ const lo=Math.min(0,...values),hi=Math.max(0,...values),y=v=>224-190*(v-lo)/(hi-lo||1)
+ const dx=770/labels.length,w=Math.min(60,dx*.8/series.length)
+ const text=(x,y,t,a='middle')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+a+'">'+esc(t)+'</text>'
+ let s='<div class="scroll"><svg viewBox="0 0 900 265">'+text(20,18,'µs')
+ for(let j=0;j<=4;j++){
+  const v=lo+(hi-lo||1)*j/4
+  s+=text(83,y(v)+4,fmt(v),'end')+'<path d="M90 '+y(v)+'H880" stroke="#dbe4e8"/>'
+ }
+ s+='<path d="M90 '+y(0)+'H880" stroke="#738c98"/>'
+ labels.forEach((name,j)=>{
+  const cx=97+dx*(j+.5)
+  s+=text(cx,251,name)
+  series.forEach(([title,v],i)=>{
+   const t=v[j]
+   if(t===undefined)return
+   const x=cx+(i-(series.length-1)/2)*w
+   s+='<rect rx="3" x="'+(x-w*.45)+'" y="'+Math.min(y(0),y(t))+'" width="'+w*.9+'" height="'+Math.max(1,Math.abs(y(t)-y(0)))+'" fill="'+colors[i]+'"><title>'+esc(title+' '+fmt(t)+' µs')+'</title></rect>'
+   if(w>=43)s+=text(x,t<0?y(t)+15:y(t)-6,fmt(t,0))
+  })
+ })
+ return s+'</svg></div><div class="key">'+series.map(([title],i)=>'<span style="border-color:'+colors[i]+'">'+esc(title)+'</span>').join('')+'</div>'
+}
+function paired(p){
+ const c=p.config, title=c.candidate+' − '+c.base+'　·　'+c.case+' / '+c.device
+ if(p.failed.length)return section(title,warn('实验块不完整，停止比较')+table(['运行','原因'],p.failed.map(r=>[r.run,r.reason])))
+ const a=p.results
+ let s=note((c.probe?'带探针分段诊断':'无探针对照')+'。正值表示候选更慢。每个长度按同一时间块配对，重复同一提示只用于定位。')
+ s+=cards([...a.map(r=>[r.tokens+' 输出 · ITL 损失',fmt(r.loss_pct,2)+'%']),['512 与 256 的增量差',fmt(p.length_delta_us)+' µs']])
+ s+=bars(a[0].blocks.map((v,i)=>'块 '+(i+1)),a.map(r=>[r.tokens+' 输出',r.blocks]))
+ s+=table(['输出','基线 ms','候选 ms','差值 µs','增大块 / 总块'],a.map(r=>[r.tokens,fmt(r.base_us/1000,3),fmt(r.test_us/1000,3),fmt(r.delta_us),r.positive+' / '+r.blocks.length]))
+ if(c.probe)s+='<h3>同一请求分段 ITL 差值</h3>'+bars(['2–128','129–256','257–384','385–512'],a.map(r=>[r.tokens+' 输出',r.segments]))+
+ note('按各间隔结束时的输出位置分组。512 请求后半比前半多出 '+fmt(p.within_512_us)+' µs 的候选增量。先排查同步、调度与累积开销，再做反向验证。')
+ return section(title,s)
+}
+function slots(s){
+ const names={normal:'正常',late:'延迟',cancel:'取消',timeout:'超时',stale:'过期回调',poison:'旧槽污染'}
+ return section('设备槽复用记录',cards([['票数',s.count],['异常记录',s.bad.length],['未覆盖用例',s.missing.length],['跨代复用',s.reused?'有':'无']])+
+ note(Object.entries(names).map(([k,v])=>v+' '+(s.counts[k]||0)).join('　'))+
+ (s.bad.length?warn('异常 ticket　'+s.bad.slice(0,16).join(' / ')):'')+note('检查导入记录的顺序和守恒。实际设备事件、取消排空、流依赖需查原始证据。'))
+}
+function trace(t){
+ const c=t.counts,m=t.times
+ let s=cards([['应采位置',t.expected],['失败 / 丢弃',t.failed.length],['稳态 Hash 提前量中位',fmt(m.steady_lead?.p50)+' µs'],['稳态未提前占比',m.steady_lead?fmt(100*(c.not_ahead||0)/m.steady_lead.n)+'%':'—']])
+ s+=note('提前量 = 原路径首次看到 token 的时间 − 新路径 Hash 完成时间。负值表示未抢先完成。')
+ if(t.failed.length)s+=warn('仅描述可用记录，失败步会使分布偏移。')+table(['步','原因'],t.failed.slice(0,15).map(r=>[r.step,r.reason]))
+ const names={transition_lead:'首步提前量',steady_lead:'稳态提前量',queue:'排队',service:'工作线程处理',total:'入队至完成'}
+ s+=table(['区间 · µs','样本','均值','P05','P50','P95','P99','最大'],Object.entries(m).map(([k,v])=>[names[k],v.n,...[v.mean,v.p05,v.p50,v.p95,v.p99,v.maximum].map(z=>fmt(z))]))
+ if(t.mode==='shadow'){
+  const keys=['0','1–4','5–8','9–15','16'].filter(k=>t.bands[k])
+  s+='<h3>稳态每步缺页数与旁路耗时</h3>'+bars(keys.map(k=>k+' 页 · '+t.bands[k].n+' 步'),['p50','p95','p99'].map(k=>[k.toUpperCase(),keys.map(x=>t.bands[x][k])]))
+  s+=cards([['应用读量 · MiB',fmt((c.pages||0)/256,2)],['零读步',c.zero_io||0],['提前 / 迟到',(c.early||0)+' / '+(c.late||0)],['误差内 / 未校准',(c.uncertain||0)+' / '+(c.unknown||0)]])
+  s+=note('应用读量与到期统计含首步。对照独立参考截止点，仅到 Host 读完。未覆盖 H2D、消费等待和净释放。小样本分位仅作排查。')
+ }
+ return section(t.mode==='shadow'?'真实行号 SSD 旁路检查':'提前取 Token 与 Hash',s)
+}
+let reports=[]
+function show(){
+ const r=reports[+$('pick').value]
+ $('view').innerHTML=''
+ $('error').textContent=''
+ $('label').textContent={demo:'合成示例 · 非实测',proxy:'代理机诊断',soc:'目标机诊断'}[r.platform]
+ $('view').innerHTML=(r.incomplete.length?warn('有未通过的检查　'+r.incomplete.join(' / ')):'')+
+ (r.slots?slots(r.slots):'')+(r.paired?paired(r.paired):'')+(r.trace?trace(r.trace):'')+
+ note('此页不签发性能持平结论。验收请使用独立会话配对的容量工作台。')
+}
+function load(items){
+ if(!items.length||items.some(([n,r])=>r.schema!=='edge-09'||!['proxy','soc','demo'].includes(r.platform)||!(r.paired||r.slots||r.trace)))throw Error('需要有效的 edge-09 报告')
+ reports=items.map(x=>x[1])
+ $('pick').replaceChildren(...items.map(([n],i)=>new Option(n,i)))
+ $('pick').value='0'
+ show()
+}
+function fail(e){$('view').innerHTML='';$('error').textContent=e.message;$('label').textContent='导入失败'}
+$('upload').onchange=async e=>{try{load(await Promise.all(Array.from(e.target.files,async f=>[f.name,JSON.parse(await f.text())])))}catch(e){fail(e)}finally{e.target.value=''}}
+$('pick').onchange=()=>{try{show()}catch(e){fail(e)}}
+const demo={"schema": "edge-09", "platform": "demo", "paired": {"config": {"case": "synthetic", "device": "demo", "base": "D0", "candidate": "SAFE", "blocks": 4, "seed": 17, "probe": true}, "plan_sha256": "ac845a5185147597d26b4676ab778ab07d05a4a210e08abf3aef54f5c89330d7", "failed": [], "results": [{"tokens": 256, "base_us": 10008.858823529412, "test_us": 10298.976470588235, "loss_pct": 2.8986086443421266, "delta_us": 290.1176470588234, "positive": 4, "blocks": [260.1176470588234, 280.1176470588234, 300.1176470588234, 320.1176470588234], "segments": [260.0, 320.0]}, {"tokens": 512, "base_us": 10009.0, "test_us": 10421.798434442271, "loss_pct": 4.124272499173465, "delta_us": 412.7984344422712, "positive": 4, "blocks": [382.7984344422712, 402.7984344422712, 422.7984344422712, 442.7984344422712], "segments": [260.0, 320.0, 370.0, 700.0]}], "length_delta_us": 122.68078738344775, "within_512_us": 244.88235294117658}, "slots": {"count": 6, "counts": {"normal": 1, "late": 1, "cancel": 1, "timeout": 1, "stale": 1, "poison": 1}, "bad": [], "missing": [], "reused": true}, "trace": {"mode": "shadow", "expected": 255, "failed": [], "counts": {"pages": 1643, "zero_io": 43, "early": 146, "late": 97, "uncertain": 12}, "times": {"transition_lead": {"n": 1, "mean": 130.0, "p05": 130.0, "p50": 130.0, "p95": 130.0, "p99": 130.0, "maximum": 130.0}, "steady_lead": {"n": 254, "mean": 130.0, "p05": 130.0, "p50": 130.0, "p95": 130.0, "p99": 130.0, "maximum": 130.0}, "queue": {"n": 254, "mean": 2.0, "p05": 2.0, "p50": 2.0, "p95": 2.0, "p99": 2.0, "maximum": 2.0}, "service": {"n": 254, "mean": 357.1496062992126, "p05": 24.0, "p50": 264.0, "p95": 849.0, "p99": 864.0, "maximum": 864.0}, "total": {"n": 254, "mean": 359.1496062992126, "p05": 26.0, "p50": 266.0, "p95": 851.0, "p99": 866.0, "maximum": 866.0}}, "bands": {"1–4": {"n": 86, "mean": 160.06976744186048, "p05": 61.0, "p50": 161.0, "p95": 261.0, "p99": 266.0, "maximum": 266.0}, "5–8": {"n": 42, "mean": 335.5238095238095, "p05": 306.0, "p50": 336.0, "p95": 366.0, "p99": 366.0, "maximum": 366.0}, "9–15": {"n": 42, "mean": 635.8809523809524, "p05": 606.0, "p50": 636.0, "p95": 666.0, "p99": 666.0, "maximum": 666.0}, "16": {"n": 42, "mean": 836.2380952380952, "p05": 806.0, "p50": 836.0, "p95": 866.0, "p99": 866.0, "maximum": 866.0}, "0": {"n": 42, "mean": 36.595238095238095, "p05": 6.0, "p50": 36.0, "p95": 66.0, "p99": 66.0, "maximum": 66.0}}}, "incomplete": []}
+$('reset').onclick=()=>load([['示例 · 配对与旁路',demo]])
+$('reset').onclick()
+</script></html>
