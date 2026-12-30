@@ -121,3 +121,9 @@ class EdgeTest(unittest.TestCase):
         for arm in ('DDR','hot100-C128'):
             cnt = sum(x['order']=='BA' for x in matrix.values() if x['candidate']==arm)
             self.assertIn(cnt, (4,5))
+        args.out = self.d/'mib.csv'
+        args.cache_mib, args.cache_mb, args.strategy = [0,16,32], 0, 'row'
+        edge_plan.generate(args)
+        matrix = er.keyed(args.out,'edge_plan')
+        self.assertEqual(len(matrix),36)
+        self.assertEqual({int(x['cache_bytes']) for x in matrix.values()},{0,16<<20,32<<20})

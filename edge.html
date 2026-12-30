@@ -16,7 +16,7 @@ tr.activeRow{background:#e2f3f0}tr.pick{cursor:pointer}tr.pick:hover{background:
 #tabs{margin:12px 0}#step{flex:1;accent-color:#0b756c}#trend{cursor:crosshair}.good{color:#097669}.warn{color:#b24d22}.dot{font-size:19px}
 @media(max-width:900px){.split,.cards{grid-template-columns:1fr}.cards{gap:0}.card{padding:11px}.card b{font-size:20px}h1{font-size:20px}}
 </style>
-<header><div><div class="bar"><span>EDGE ENGRAM　/　QWEN4 35B A3B</span><div class="row"><a href="round09.html">配对与旁路 09</a><a href="diagnosis.html">在线诊断 08</a><a href="workbench.html">计算与访存建模</a><a href="index.html#edge">执行版 07</a></div></div>
+<header><div><div class="bar"><span>EDGE ENGRAM　/　QWEN4 35B A3B</span><div class="row"><a href="cache.html">最小缓存</a><a href="round09.html">配对与旁路 09</a><a href="diagnosis.html">在线诊断 08</a><a href="workbench.html">计算与访存建模</a><a href="index.html#edge">执行版 07</a></div></div>
 <h1>DDR 常驻与 SSD 卸载评估</h1>固定 Scale 常驻，按 INT8 Code 统计卸载。只在本地读取文件。</div></header>
 <main>
 <div class="bar"><div class="row"><label class="btn">导入报告 JSON<input id="file" type="file" accept=".json" hidden></label><button id="demo">恢复合成示例</button></div><b id="state"></b></div>
@@ -91,7 +91,8 @@ function detail(i){
 function capacities(){
  const ok=candidates.filter(c=>c.state==='within'&&c.min_net>0)
  const most=ok.slice().sort((a,b)=>b.ssd_bytes-a.ssd_bytes||b.min_net-a.min_net)[0],best=ok.slice().sort((a,b)=>b.min_net-a.min_net||b.ssd_bytes-a.ssd_bytes)[0]
- $('cards').innerHTML=[['INT8 Code 总量',fmt(report.table/gib,3)+' GiB','Scale 常驻，单列开销'],['最大入围卸载量',most?fmt(most.ssd_bytes/gib)+' GiB':'尚无入围档',most?.arm||'仅筛选净释放为正的档位'],['最佳保守净释放',best?fmt(best.min_net/gib)+' GiB':'—',best?.arm||'尚未验证']].map(([k,v,s])=>'<div class="card">'+k+'<b>'+v+'</b><small>'+esc(s)+'</small></div>').join('')
+ const smallest=ok.filter(c=>c.ssd_bytes===report.table).sort((a,b)=>a.cache_bytes-b.cache_bytes||b.min_net-a.min_net)[0]
+ $('cards').innerHTML=[['全 Code 卸载 · 最小入围缓存',smallest?fmt(smallest.cache_bytes/2**20,3)+' MiB':'未验证',smallest?.arm||'限已测档，非总 DDR'],['INT8 Code 总量',fmt(report.table/gib,3)+' GiB','Scale 常驻，单列开销'],['最大入围卸载量',most?fmt(most.ssd_bytes/gib)+' GiB':'尚无入围档',most?.arm||'仅筛选净释放为正的档位'],['最佳保守净释放',best?fmt(best.min_net/gib)+' GiB':'—',best?.arm||'尚未验证']].map(([k,v,s])=>'<div class="card">'+k+'<b>'+v+'</b><small>'+esc(s)+'</small></div>').join('')
  $('rule').textContent='损失上界 ≤ '+report.margin+'%　·　至少 '+report.min_sessions+' 个独立会话　·　所有必测场景和四项指标同时满足。灰蓝色表量与绿色净省单独比较。'
  options('scene',candidates[0].scenarios.map(s=>s.name));$('scene').onchange=renderCap;renderCap()
 }

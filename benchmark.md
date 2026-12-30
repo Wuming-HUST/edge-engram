@@ -2,7 +2,7 @@
 
 [采集操作单](capture.md) · [回放结果](data/bench.txt) · [实验计划](index.html)
 
-## 1　边端框架选型
+## 1　历史框架调研（已归档，不执行 CPU 整模对照）
 
 A3 的 vLLM-Ascend 用于采集设备时间线、真实 token 和访存数据。边端实验独立验证加载器、ID 可见时刻、异步读和消费者，不把 vLLM 的 TP2、调度和 Host UVA 当作边端前提。
 

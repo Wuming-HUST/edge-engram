@@ -103,7 +103,11 @@ def selection(candidates):
             return None
         c = max(positive, key=lambda x: (x[first], x[second]))
         return {k: c[k] for k in ('arm','ssd_bytes','cache_bytes','min_net')}
-    return dict(max_offload=winner('ssd_bytes','min_net'),
+    full = [c for c in positive if c['ssd_bytes'] == TABLE]
+    smallest = min(full, key=lambda c: (c['cache_bytes'], -c['min_net']), default=None)
+    return dict(min_full_cache=({k:smallest[k] for k in ('arm','cache_bytes','min_net')}
+                                if smallest else None),
+                max_offload=winner('ssd_bytes','min_net'),
                 max_min_net=winner('min_net','ssd_bytes'),
                 scope='screening_only')
 

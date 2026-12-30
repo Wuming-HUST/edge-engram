@@ -1,10 +1,12 @@
 # Edge Engram 09 · 内网 Agent 操作指南
 
+[分层卸载目标与小缓存扫描](tiers.md) · [最小缓存工作台](cache.html)　固定 NPU 主干。09 验证安全供数、提前量与旁路，07 验收净释放。
+
 [实验计划与判断标准](execution09.md) · [代码改造与打点](implementation09.md) · [本轮工作台](round09.html) · [交班](handoff.md) · [08 工具命令](guide08.md)
 
 ## 1　直接交给 Agent
 
-> 先读 AGENTS.md、execution09.md、implementation09.md。核对内网 08 归档、允许使用的设备与新窗口。未经新窗口不启服务。保留原服务。在隔离副本先完成三项最小试验，分别是设备按槽回收小图、在线提前取 Token 和 CPU Hash、原生供数同时真实 SSD 旁路。没有安全供数时仍可跑后两项。没有提前点时按原 observed 发起真实旁路。三项都给证据或具体阻塞后再扩大重复。不得用 synthetic、离线回放或全局同步关闭的旧候选替代。按下列命令生成计划，接入私有 runner 后采集。最后交付成功与失败清单、原始索引、诊断 JSON、代码摘要及恢复结果。
+> 先读 AGENTS.md、tiers.md、execution09.md、implementation09.md。无设备窗口时按 tiers.md 使用留出轨迹做缓存回放。核对内网 08 归档、允许使用的设备与新窗口。未经新窗口不启服务。保留原服务。在隔离副本先完成三项最小试验，分别是设备按槽回收小图、在线提前取 Token 和 CPU Hash、原生供数同时真实 SSD 旁路。没有安全供数时仍可跑后两项。没有提前点时按原 observed 发起真实旁路。三项都给证据或具体阻塞后再扩大重复。不得用 synthetic、离线回放或全局同步关闭的旧候选替代。按下列命令生成计划，接入私有 runner 后采集。最后交付成功与失败清单、原始索引、诊断 JSON、代码摘要及恢复结果。
 
 ## 2　准备与自测
 
@@ -20,6 +22,7 @@ git rev-parse HEAD > "$OUT/revision"
 python3 -B -m unittest discover -s tests
 python3 -B tests/check.py
 node tests/model.js
+node tests/cache.js
 node tests/edge.js
 node tests/diagnosis.js
 node tests/round09.js

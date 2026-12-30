@@ -1,5 +1,7 @@
 # 工作台使用与限核校准
 
+[分层卸载目标与小缓存扫描](tiers.md) · [最小缓存工作台](cache.html)　固定 NPU 主干。09 验证安全供数、提前量与旁路，07 验收净释放。
+
 **执行版 07**　[单 die 操作单](edge.md) · [容量与在线时间工作台](edge.html) · [设备打点](a2.md)。以下为通用方法，双 rank 示例仅用于 TP2 回归。
 
 [打开离线工作台](workbench.html) · [采集步骤](capture.md) · [阶段空表](data/stages.csv) · [合成示例](data/example.csv)
