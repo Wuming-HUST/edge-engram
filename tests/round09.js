@@ -22,3 +22,15 @@ assert.throws(()=>ctx.load([['bad',{schema:'edge-8'}]]))
 nodes.reset.onclick()
 assert.match(nodes.view.innerHTML,/旁路/)
 console.log('round09 panels OK')
+const series={p50:2,p95:3,p99:4,maximum:5}
+const g={expected:10,valid:10,counts:{unknown:10},bounded_steps:0,longest_definite_late:0,
+         distributions_us:{enqueue_done:series},slowest:[{step:7,pages:4,us:{enqueue_done:5}}]}
+const sample={schema:'edge-10',endpoint:'host_done',mode:'legacy',platform:'demo',incomplete:[],failures:[],
+              all:g,transition:g,steady:g}
+ctx.load([['10',sample]])
+assert.match(nodes.view.innerHTML,/不能判定掩盖成功/)
+assert.match(nodes.view.innerHTML,/最慢稳态票/)
+assert.doesNotMatch(nodes.view.innerHTML,/NaN|undefined/)
+ctx.load([['10',{...sample,mode:'consumer',endpoint:'device_signal'}]])
+assert.match(nodes.view.innerHTML,/真实供数/)
+console.log('deadline panels OK')

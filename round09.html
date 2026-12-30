@@ -13,10 +13,10 @@ p{color:#526a78;margin:6px 0}.warn{color:#9a3f22;background:#fff0e7;padding:10px
 svg{display:block;min-width:610px;width:100%;max-height:310px}svg text{fill:#324d5c;font:13px system-ui}
 .key{justify-content:center;font-size:13px}.key span{border-left:10px solid;padding-left:6px}
 </style>
-<header><div><nav><b>EDGE ENGRAM　 /　 09</b><div class="bar"><a href="cache.html">最小缓存</a><a href="index.html#GUIDE">操作指南</a><a href="diagnosis.html">消融与注入</a><a href="edge.html">时间线与容量</a><a href="workbench.html">计算建模</a></div></nav>
+<header><div><nav><b>EDGE ENGRAM　 /　 10</b><div class="bar"><a href="cache.html">最小缓存</a><a href="index.html#GUIDE">操作指南</a><a href="diagnosis.html">消融与注入</a><a href="edge.html">时间线与容量</a><a href="workbench.html">计算建模</a></div></nav>
 <h1>安全回收、生成时延与 SSD 旁路</h1>单 die · TP1 · BS1　｜　按配对块、槽位代次和真实缺页数复核实验</div></header>
-<main><div class="bar"><label>导入 09 报告<input id="upload" type="file" accept=".json" multiple hidden></label><button id="reset">查看合成示例</button><select id="pick" aria-label="报告"></select><b id="label" class="tag"></b></div>
-<p>多选 round09.py 生成的 JSON，逐份切换。文件只在本机读取。不同报告的样本不自动合并。</p>
+<main><div class="bar"><label>导入 09 / 10 报告<input id="upload" type="file" accept=".json" multiple hidden></label><button id="reset">查看合成示例</button><select id="pick" aria-label="报告"></select><b id="label" class="tag"></b></div>
+<p>多选 round09.py 或 deadline10.py 生成的 JSON，逐份切换。文件只在本机读取。不同报告的样本不自动合并。</p>
 <div id="error" role="alert"></div><div id="view"></div></main>
 <script>
 'use strict'
@@ -88,6 +88,26 @@ function trace(t){
  }
  return section(t.mode==='shadow'?'真实行号 SSD 旁路检查':'提前取 Token 与 Hash',s)
 }
+function deadline(r){
+ const device=r.endpoint==='device_signal'
+ const groups=[['全程',r.all],['首步',r.transition],['稳态',r.steady]]
+ const fmtRange=g=>g.late_or_failure_fraction?g.late_or_failure_fraction.map(x=>fmt(x*100,2)+'%').join(' – '):'未知'
+ const labels={hash_publish:'触发至发布',transport:'通知传递',admission:'接收到入队',queue:'排队',service:'处理',delivery:'交付',enqueue_done:'入队到读完',trigger_endpoint:'触发到终点'}
+ const s=r.steady,d=s.distributions_us||{}
+ let html=note(device?'以本代真实设备放行为终点。检查设备时间与 Host 时间的校准记录。':'只到 Host 读完。设备搬运、放行与模型消费还需另测。')
+ html+=cards([['稳态有效 / 计划',s.valid+' / '+s.expected],['稳态有界 / 计划',s.bounded_steps+' / '+s.expected],['稳态迟到或失败占比',fmtRange(s)],['最长连续确定迟到',s.longest_definite_late]])
+ if(r.mode==='legacy')html+=warn('旧记录只覆盖入队到读完，无法测量触发和通知开销。')
+ if(!s.bounded_steps)html+=warn('稳态没有校准截止点，不能判定掩盖成功。')
+ html+=table(['范围','按时','迟到','误差内','未知','失败','P99 对应倒序名次'],groups.map(([k,g])=>[k,...['on_time','late','uncertain','unknown','failed'].map(x=>g.counts[x]||0),g.p99_rank_from_slowest||'—']))
+ const valid=groups.filter(([k,g])=>g.valid)
+ if(valid.length)html+='<h3>入队至 Host 读完</h3>'+bars(valid.map(([k,g])=>k+' · '+g.valid+' 步'),['p50','p99','maximum'].map(key=>[key==='maximum'?'最大':key.toUpperCase(),valid.map(([k,g])=>g.distributions_us.enqueue_done[key])]))
+ html+='<h3>稳态区间 · µs</h3>'+table(['阶段','P50','P95','P99','最大'],Object.entries(d).map(([k,v])=>[labels[k],...[v.p50,v.p95,v.p99,v.maximum].map(x=>fmt(x,2))]))
+ const keys=Object.keys(d)
+ if(s.valid)html+='<h3>最慢稳态票 · µs</h3>'+table(['步','页',...keys.map(k=>labels[k]),'超期差'],s.slowest.map(v=>[v.step,v.pages,...keys.map(k=>fmt(v.us[k],2)),fmt(v.gap_us,2)]))
+ html+=note('分位数只含有效票，分段分位数不能相加。超期差为终点减参考截止点，失败票保留在计划分母。')
+ if(r.failures.length)html+=table(['失败步','原因'],r.failures.slice(0,20).map(v=>[v.step,v.failure]))
+ return section(device?'真实供数 · 设备放行':'只读旁路 · Host 完成',html)
+}
 let reports=[]
 function show(){
  const r=reports[+$('pick').value]
@@ -95,11 +115,12 @@ function show(){
  $('error').textContent=''
  $('label').textContent={demo:'合成示例 · 非实测',proxy:'代理机诊断',soc:'目标机诊断'}[r.platform]
  $('view').innerHTML=(r.incomplete.length?warn('有未通过的检查　'+r.incomplete.join(' / ')):'')+
+ (r.schema==='edge-10'?deadline(r):'')+
  (r.slots?slots(r.slots):'')+(r.paired?paired(r.paired):'')+(r.trace?trace(r.trace):'')+
  note('此页不签发性能持平结论。验收请使用独立会话配对的容量工作台。')
 }
 function load(items){
- if(!items.length||items.some(([n,r])=>r.schema!=='edge-09'||!['proxy','soc','demo'].includes(r.platform)||!(r.paired||r.slots||r.trace)))throw Error('需要有效的 edge-09 报告')
+ if(!items.length||items.some(([n,r])=>!['proxy','soc','demo'].includes(r.platform)||!(r.schema==='edge-09'&&(r.paired||r.slots||r.trace)||r.schema==='edge-10'&&r.steady&&r.all&&r.transition)))throw Error('需要有效的 09 或 10 报告')
  reports=items.map(x=>x[1])
  $('pick').replaceChildren(...items.map(([n],i)=>new Option(n,i)))
  $('pick').value='0'

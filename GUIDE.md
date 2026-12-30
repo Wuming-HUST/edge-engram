@@ -1,12 +1,47 @@
-# Edge Engram 09 · 内网 Agent 操作指南
+# Edge Engram 10 · 内网 Agent 操作指南
 
-[分层卸载目标与小缓存扫描](tiers.md) · [最小缓存工作台](cache.html)　固定 NPU 主干。09 验证安全供数、提前量与旁路，07 验收净释放。
-
-[实验计划与判断标准](execution09.md) · [代码改造与打点](implementation09.md) · [本轮工作台](round09.html) · [交班](handoff.md) · [08 工具命令](guide08.md)
+[本轮计划及 09 评审](execution10.md) · [最小 DDR 目标](tiers.md) · [代码改造与打点](implementation09.md) · [逐票工作台](round09.html) · [交班](handoff.md)
 
 ## 1　直接交给 Agent
 
-> 先读 AGENTS.md、tiers.md、execution09.md、implementation09.md。无设备窗口时按 tiers.md 使用留出轨迹做缓存回放。核对内网 08 归档、允许使用的设备与新窗口。未经新窗口不启服务。保留原服务。在隔离副本先完成三项最小试验，分别是设备按槽回收小图、在线提前取 Token 和 CPU Hash、原生供数同时真实 SSD 旁路。没有安全供数时仍可跑后两项。没有提前点时按原 observed 发起真实旁路。三项都给证据或具体阻塞后再扩大重复。不得用 synthetic、离线回放或全局同步关闭的旧候选替代。按下列命令生成计划，接入私有 runner 后采集。最后交付成功与失败清单、原始索引、诊断 JSON、代码摘要及恢复结果。
+> 读取 AGENTS.md、tiers.md 和 execution10.md。先核对 09 的会话分母与两次旁路首步/稳态，不重跑已完成的单槽冒烟。固定 NPU 主干，停止 CPU 整模对照。新授权窗口内，在隔离实例沿用已核验的单槽 gate，同时安排消费截止校准和提前触发、真实跨槽与 SSD 反量化正确性、原生持久队列对照。无窗口可做复算、开发、自测和缓存回放。缺时钟界仍测每段时延，禁止用整个 ITL 推算可隐藏时间。先交每项最小产物或具体阻塞，按最小 DDR 与业务收益作决策。
+
+### 1.1　旧数据先复算
+
+以下示例统一在仓库根目录运行。首次使用先做第 2 节。正式 OUT 为仓库外新建的内网目录。QD1、QD4 变量指向已有的 [09 格式](data/r09_shadow.csv) 真实旁路记录，若只有 JSON 摘要则回到逐票原始文件。不要从分位数生成假记录。
+
+```bash
+python3 -B tools/deadline10.py "$QD1" "$OUT/q1.json" --steps 255 --platform proxy --mode legacy --require-reads
+python3 -B tools/deadline10.py "$QD4" "$OUT/q4.json" --steps 255 --platform proxy --mode legacy --require-reads
+```
+
+分别记录 all、transition、steady 的有效票数、enqueue_done 分位数和最慢票号。归档中 step 0 属于 Prefill→Decode 过渡。P50 取中位数，P95/P99 使用最近秩。确认每次只有一个被测请求，warmup、重试和掉票按原始清单单列。旧记录缺 publish 到接收的时间，不能反填。
+
+### 1.2　新增采集与到期分析
+
+每个请求和配置一份 [r10_decode.csv](data/r10_decode.csv)。同表只含普通固定长度 Decode，首步 0，随后连续递增。另存请求清单，绑定版本、场景、设备、试验块、槽数、通知方式、worker、实际并发、缓存状态、归档哈希及校准版本。按请求实例、代次和逻辑前向关联，禁止按时间就近拼接。自然停止与取消按实际发起清单单独复核。
+
+|字段|采集位置|
+|---|---|
+|step、status|成功填 ok。失败与丢弃保留对应行并写原因，未测字段空白。步骤总数来自独立计划|
+|ids_ok、code_ok、bf16_ok|按该票 16 个真实行号、Code、实际槽反量化逐项确认，正确填 1。仅旁路的 bf16_ok 留空。私有原始证据另存|
+|pages、read_bytes、direct|本票去重后成功读取的 4 KiB 页数与应用字节。O_DIRECT 确认后填 1。重试、预取浪费、进程与设备计数另列|
+|trigger_ns、publish_ns、receive_ns|CPU 首次获得当前有效 Token、行号交给通知通道、接收侧实际看到该票。使用同一 Host 单调时钟，保留对齐设备 t0 的独立记录|
+|enqueue_ns、begin_ns、done_ns|入队、worker 接单、必要页全部读完且 Host 行序回填完成。必须覆盖全中组。校验和日志放计时区外|
+|signal_ns|仅 consumer 模式，真实设备放行映射到同一时间轴。不能用 record 返回值代替。缺证据时保留原始数据，只分析可用的 Host 段|
+|deadline_ns、error_ns|同条件独立 Wref + 对齐后的本票 t0，及差值总误差上界。未知时两项都留空。不能用在线 pre 代替参考|
+
+```bash
+python3 -B tools/deadline10.py "$SHADOW10" "$OUT/host.json" --steps 255 --platform proxy --mode shadow --require-reads
+# 仅在接通真实消费、设备放行与误差校准后运行
+python3 -B tools/deadline10.py "$CONSUMER10" "$OUT/device.json" --steps 255 --platform proxy --mode consumer --require-reads --require-bounds
+```
+
+工作台一并导入 09/10 JSON。legacy 与 shadow 只到 Host 完成，consumer 以设备放行为终点。分位仅含有效票。迟到或失败占比的下界为确定迟到加失败，上界为总票数减确定按时，均除以计划票数。无任何时间界时范围为 null。脚本不能证明上传字段的真实性。若有失败或严格选项缺证据，返回 2 并保留诊断 JSON。结构错误看 stderr。全中负对照去掉 --require-reads。退出 0 不代表 SLA 通过。
+
+### 1.3　当班产物
+
+独立执行下方第 4 节 D0/SAFE 的正式计划及带探针分段。第 3 节为 09 兼容工具，按新增证据需求使用。原生串行、2 和 4 worker 各冻结 TAP/SHADOW 同条件对照，独立目录。延迟注入命令见 [08 工具](guide08.md)。真实分组回放、缓存策略和最终计划用 [tiers.md](tiers.md)。旧输出不得冒充新测量。
 
 ## 2　准备与自测
 
@@ -16,7 +51,7 @@
 git clone https://github.com/Wuming-HUST/edge-engram.git
 cd edge-engram
 set -euo pipefail
-OUT="$(mktemp -d "${TMPDIR:-/tmp}/edge09.XXXXXXXX")"
+OUT="$(mktemp -d "${TMPDIR:-/tmp}/edge10.XXXXXXXX")"
 echo "$OUT"
 git rev-parse HEAD > "$OUT/revision"
 python3 -B -m unittest discover -s tests
@@ -40,7 +75,7 @@ c++ -std=c++17 -O2 -Wall -Wextra -Werror tests/decode_shadow.cpp -o "$OUT/shadow
 "$OUT/shadow_test" "$OUT/fixture.i8"
 ```
 
-正式运行把 OUT 改为新建的持久化内网路径，写入 revision。定位内网加载文件。以下 ARCHIVE 指 08 归档根，GRAPH 和 SAMPLER 指实际安装路径。脚本只解析 AST，不导入框架，不安装补丁。
+正式运行把 OUT 改为新建的持久化内网路径，写入 revision。定位内网加载文件。以下 ARCHIVE 指 08 归档根，GRAPH 和 SAMPLER 指实际安装路径。另把已核验的 09 gate、在线 sidecar 和运行脚本加入文件列表。脚本只解析 AST，不导入框架，不安装补丁。
 
 ```bash
 python3 -B tools/map09.py "$OUT/source_map.json" \
@@ -51,7 +86,7 @@ python3 -B tools/map09.py "$OUT/source_map.json" \
 
 检查输出每项的实际路径、SHA 和 hits（行号、作用域、调用或定义）。匹配仅提供线索，需人工核对动态绑定、流和图捕获。按 [代码方案](implementation09.md) 修改内网隔离副本。公共脚本不会启动模型，也不会替你修改内网源码。
 
-## 3　优先采集三份证据
+## 3　按需复用 09 采集合同
 
 本节每种 CSV 独立处理。使用 data 中同名模板，表头和列顺序保持一致。报告写入新文件，退出 2 时查看 stderr 或 JSON 的 incomplete，禁止引用上次输出。退出 0 只说明结构及该脚本所检项目通过。每个文件另存服务端请求 ID、版本、设备、实际路径、权重、页表、时钟、原始记录与 CSV 摘要的关联清单。
 
@@ -89,7 +124,7 @@ done
 
 ## 4　交叉对照和 512 分段
 
-先做同一冻结提示。各时间块内有两种长度和两臂，4 块共 16 次测量。第一组在 A 通过后运行。若 A 尚未通过，先用 D0/TAP 或 TAP/SHADOW。SAFE/EARLY、D0/LIFE 等使用新目录。正式试验按独立会话另做 [07 配对验收](edge.md)。
+先做同一冻结提示。各时间块内有两种长度和两臂，4 块共 16 次测量。复核单槽事件和路径后先跑单槽。多槽单设计划。若基线尚未恢复，先用 D0/TAP 或 TAP/SHADOW。SAFE/EARLY、D0/LIFE 等使用新目录。正式试验按独立会话另做 [07 配对验收](edge.md)。
 
 ```bash
 python3 -B tools/round09.py init "$OUT/pair" --base D0 --candidate SAFE \
@@ -114,4 +149,4 @@ done
 
 ## 5　交班与后续工具
 
-[09 工作台](round09.html) 多选导入上述各份 JSON。旧 [08 诊断](diagnosis.html) 继续处理 D0–D7、worker/gate 注入与异常步。[时间线及容量](edge.html) 继续使用 edge_report.py 的报告。[计算建模](workbench.html) 单独校准目标芯片。按 [交班模板](handoff.md) 填证据与下一决策。新代码只保留在批准的实验副本及内网归档，检查恢复、服务和未完成票。
+[09/10 工作台](round09.html) 多选导入上述各份 JSON。旧 [08 诊断](diagnosis.html) 继续处理 D0–D7、worker/gate 注入与异常步。[时间线及容量](edge.html) 继续使用 edge_report.py 的报告。[计算建模](workbench.html) 单独校准目标芯片。按 [交班模板](handoff.md) 填证据与下一决策。新代码只保留在批准的实验副本及内网归档，检查恢复、服务和未完成票。

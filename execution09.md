@@ -1,5 +1,7 @@
 # 执行版 09 · 安全回收、提前取 Token、真实 SSD 旁路
 
+本页保留历史设计。后续按 [10 计划](execution10.md) 执行。
+
 [分层卸载目标与小缓存扫描](tiers.md) · [最小缓存工作台](cache.html)　固定 NPU 主干。09 验证安全供数、提前量与旁路，07 验收净释放。
 
 [运行命令](GUIDE.md) · [源码改造与采集点](implementation09.md) · [09 工作台](round09.html) · [交班模板](handoff.md) · [容量协议](edge.md)
