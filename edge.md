@@ -2,7 +2,7 @@
 
 [分层卸载目标与小缓存扫描](tiers.md) · [最小缓存工作台](cache.html)　固定 NPU 主干。09 验证安全供数、提前量与旁路，07 验收净释放。
 
-当前优先级和 O2 路径见 [使用指南](GUIDE.md) 和 [10 专项实验](execution10.md)。本页保留数据合同、时间线和容量验收。
+当前优先级和 O2 路径见 [使用指南](GUIDE.md) 和 [11 专项实验](execution11.md)。本页保留数据合同、时间线和容量验收。
 
 [进度](README.md) · [离线工作台](edge.html) · [推理资源建模](workbench.html) · [A2 设备锚点](a2.md) · [历史对照](validation.md)
 

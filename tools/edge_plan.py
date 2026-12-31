@@ -24,18 +24,20 @@ def generate(a):
         raise ValueError('need sessions, positive repeats and nonnegative cache')
     rng = random.Random(a.seed)
     result = []
-    budgets = getattr(a, 'cache_mib', None)
+    kib = getattr(a, 'cache_kib', None)
+    budgets = kib if kib is not None else getattr(a, 'cache_mib', None)
+    factor, unit_name = (1024, 'KiB') if kib is not None else (2**20, 'MiB')
     if budgets is not None and (not budgets or min(budgets)<0 or len(set(budgets))!=len(budgets)):
-        raise ValueError('need distinct nonnegative MiB budgets')
+        raise ValueError('need distinct nonnegative cache budgets')
     for pct in a.pct:
         size = (ROWS//32*pct//100)*4096
         if not (0 <= pct <= 100 and size in {p['ssd_bytes'] for p in source['points']}):
             raise ValueError('select a measured page cut in this sweep')
         for value in (budgets if budgets and size else [a.cache_mb]):
-            cache = value * (2**20 if budgets else 1000000) if size else 0
+            cache = value * (factor if budgets else 1000000) if size else 0
             if cache > size:
                 raise ValueError('cache exceeds cold set')
-            suffix = f'{a.strategy}-{value}MiB' if budgets else f'C{value}'
+            suffix = f'{a.strategy}-{value}{unit_name}' if budgets else f'C{value}'
             arm = 'DDR' if not size else f"{source['policy']}{pct}-{suffix}"
             for name, group in sessions.items():
                 ids = sorted(group)
@@ -62,13 +64,14 @@ if __name__ == '__main__':
     p.add_argument('--pct',type=int,nargs='+',default=[0,50,100])
     unit = p.add_mutually_exclusive_group()
     unit.add_argument('--cache-mb',type=int,default=0)
+    unit.add_argument('--cache-kib',type=int,nargs='+')
     unit.add_argument('--cache-mib',type=int,nargs='+')
     p.add_argument('--strategy',choices=('row','page','hybrid','decode'),default='row')
     p.add_argument('--repeats',type=int,default=2)
     p.add_argument('--seed',type=int,default=17)
     args=p.parse_args()
-    if args.strategy != "row" and not args.cache_mib:
-        p.error("--strategy requires --cache-mib")
+    if args.strategy != "row" and not (args.cache_mib or args.cache_kib):
+        p.error("--strategy requires --cache-mib or --cache-kib")
     if len(set(args.pct))!=len(args.pct):
         p.error('duplicate percentage')
     generate(args)

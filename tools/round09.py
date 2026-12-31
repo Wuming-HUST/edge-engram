@@ -14,7 +14,7 @@ from edge_report import demand
 from ple_groups import header, records
 
 CASES = ('normal','late','cancel','timeout','stale','poison')
-ARMS = ('D0','SYNC','SAFE','LIFE','TAP','EARLY','SHADOW','NATIVE','DIRECT','MIXED')
+ARMS = ('D0','SYNC','SAFE','LIFE','TAP','EARLY','SHADOW','NATIVE','DIRECT','MIXED','SSD0','SSD_CACHE','REF')
 IDENTITY = header('r09_runs')[:7]
 
 

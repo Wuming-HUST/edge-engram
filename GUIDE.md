@@ -1,23 +1,78 @@
-# Edge Engram 10 · 内网 Agent 操作指南
+# Edge Engram 11 · 内网 Agent 操作指南
 
-[本轮计划及 09 评审](execution10.md) · [最小 DDR 目标](tiers.md) · [代码改造与打点](implementation09.md) · [逐票工作台](round09.html) · [交班](handoff.md)
+[48–72 小时排期、分支与停止条件](execution11.md) · [核预算和调度切片](cpu11.md) · [分层目标](tiers.md) · [打点位置](implementation09.md) · [交班](handoff.md)
 
 ## 1　直接交给 Agent
 
-> 读取 AGENTS.md、tiers.md 和 execution10.md。先核对 09 的会话分母与两次旁路首步/稳态，不重跑已完成的单槽冒烟。固定 NPU 主干，停止 CPU 整模对照。新授权窗口内，在隔离实例沿用已核验的单槽 gate，同时安排消费截止校准和提前触发、真实跨槽与 SSD 反量化正确性、原生持久队列对照。无窗口可做复算、开发、自测和缓存回放。缺时钟界仍测每段时延，禁止用整个 ITL 推算可隐藏时间。先交每项最小产物或具体阻塞，按最小 DDR 与业务收益作决策。
+> 从 AGENTS.md、execution11.md 和 cpu11.md 开始。按已分配窗口和设备串行上卡，留最后 1 h 排空恢复。第一项核对 T8 的物理拓扑和整套服务 cgroup，先用同预算 D0 对 SAFE。把真实采样后的提前出口、原生 reader 和安全槽按 D/E/F 接通，另测 C 的真实消费截止。不能取得时间界仍可做正确性和无探针配对。根据实测分支做 X、G、H、J。无卡先做 L，不重复旧 SSE 或纯旁路扫描。每两小时写进度和下个决定，每六小时出简报，交班附计划、失败记录、SHA 与恢复证明。任何结果都标明实际 CPU 预算、真实读取和实际模型消费范围。
 
-### 1.1　旧数据先复算
+公共仓库只提供计划、离线工具和采集合同，内网 Agent 负责在隔离副本接入实际 vLLM-Ascend、10 的 tap、原生读池及 09 单槽 gate。**本页命令不启动模型或申请资源**。先按第 2 节自测，正式使用独立的持久 OUT。核表与 CPU 采样命令见 [cpu11.md](cpu11.md)。
 
-以下示例统一在仓库根目录运行。首次使用先做第 2 节。正式 OUT 为仓库外新建的内网目录。QD1、QD4 变量指向已有的 [09 格式](data/r09_shadow.csv) 真实旁路记录，若只有 JSON 摘要则回到逐票原始文件。不要从分位数生成假记录。
+### 1.1　只生成计划，按结果选择执行
+
+每个目录绑定一个设备、核表、代码版本、worker 数、提示、缓存状态和计时模式。设置 DEVICE 为实际分配的设备标签。以下为 T8、首个固定提示的候选计划。不要将此循环改成无条件上卡。新标签需同步添加到内网 runner 的白名单和真实路径证明中，禁止仅改名称。扩样、T6 和其他配置另建目录并冻结新 seed。
 
 ```bash
-python3 -B tools/deadline10.py "$QD1" "$OUT/q1.json" --steps 255 --platform proxy --mode legacy --require-reads
-python3 -B tools/deadline10.py "$QD4" "$OUT/q4.json" --steps 255 --platform proxy --mode legacy --require-reads
+mkdir "$OUT/plans"
+while read -r base test blocks seed; do
+  python3 -B tools/round09.py init "$OUT/plans/$base-$test" \
+    --device "${DEVICE:?assigned die}" --case fixed01 --blocks "$blocks" \
+    --base "$base" --candidate "$test" --seed "$seed"
+done <<'PAIRS'
+D0 SAFE 4 101
+TAP SHADOW 2 102
+SAFE EARLY 2 103
+D0 EARLY 2 104
+EARLY SSD0 2 105
+D0 SSD0 2 106
+SSD0 SSD_CACHE 2 107
+D0 MIXED 2 108
+PAIRS
+sha256sum "$OUT"/plans/*/plan.json > "$OUT/plans.sha256"
 ```
 
-分别记录 all、transition、steady 的有效票数、enqueue_done 分位数和最慢票号。归档中 step 0 属于 Prefill→Decode 过渡。P50 取中位数，P95/P99 使用最近秩。确认每次只有一个被测请求，warmup、重试和掉票按原始清单单列。旧记录缺 publish 到接收的时间，不能反填。
+报告用第 4 节的方法，单目录示例为下。plan 只保证行序与参数。将核表、warmup、服务启动与请求时间、代次、实际路径、快照、clocks、提示摘要和失败 attempt 独立归档。扩样不能覆盖原输出。
 
-### 1.2　新增采集与到期分析
+```bash
+sha256sum -c "$OUT/plans.sha256"
+python3 -B tools/round09.py report "$OUT/d0-safe.json" --platform proxy --paired "$OUT/plans/D0-SAFE"
+```
+
+### 1.2　C 的同设备时钟输入
+
+每个完整固定输出请求对一份 [r11_window.csv](data/r11_window.csv)。配同 Token 序、同图拓扑、同消费依赖，保留两次运行 ID。脚本只接受设备上 t0 之后才执行 entry 的路径。其他依赖拓扑先核查 DAG。各 run 可有不同起点，频标必须一致。
+
+|列|要求|
+|---|---|
+|step / token_index / forward_index|均为整数，前两者从 0 连续，forward_index 为 i+1。第一张票属于过渡。固定输出 256 对应 255 票|
+|ref_id / run_id / status / verified|不同运行标识，全表各自唯一。成功 ok。仅在同票 ID、代次、桶、时钟和数据来源独立核对后填 1。缺失行保留并标失败|
+|ref_t0 / ref_entry / ref_pre / ref_post / ref_end|预满足参考的实际设备采样后、入口、第一处必要依赖前后和步末原始 ticks。t0…end 为在线同定义的本次记录|
+|release_lo / release_hi|本代真实放行前后夹逼，使用在线设备时钟。不能以 record 返回、reader done 或晚到的单个 stamp 充当精确放行。未知两者留空|
+|error|放行夹逼之外的总误差上界，单位 ticks。未知留空，不准以 0 占位|
+
+```bash
+python3 -B tools/window11.py "$WINDOW_CSV" "$OUT/window.json" --steps 255
+```
+
+分 transition、steady、all 和逐票输出，delta_wait 扣预满足开销。slack_min/max 为保守余量，正为早。unknown 或失败返回 2，区间跨零 uncertain 仍需解释。退出 0 只表示数据可计算。跨时钟映射与 Host 各段另用下表。无原始设备放行界不生成假数据。
+
+### 1.3　L/H 小缓存扫描
+
+纯 Decode 复核使用独立 D 轨迹和真实 [边界表](data/boundaries.csv)。每个请求从 step 0 起连续、每组 1 token，全写 decode，轨迹每行均为 D。首步只在输出中单列 transition，正常更新缓存。不得把第一张票伪装成 Prefill。连续实测则使用原 first / next / decode 和 P / D 标记，不传 --decode-only。每个调参集合单独建目录。
+
+```bash
+python3 -B tools/cache_sweep.py "$D_TRACE" "$D_BOUNDS" "$OUT/short" \
+  --decode-only --kib 0 64 128 256 512 1024 4096 --policies row page decode
+python3 -B tools/cache_sweep.py "$PD_TRACE" "$PD_BOUNDS" "$OUT/continuous" \
+  --kib 0 64 128 256 512 1024 4096 16384 65536 131072 --policies row page decode
+# 仅在已有实测切分点、会话及候选预算后生成容量计划。下例要求 sweep 含 100% 档
+python3 -B tools/edge_plan.py "$SWEEP" "$SESSIONS" "$OUT/full.csv" \
+  --pct 100 --cache-kib 0 256 512 1024 --strategy row --repeats 2
+```
+
+[缓存工作台](cache.html) 读取 cache.json。groups.csv 保存逐组应用页数。仅 Decode 缓存策略也计入 transition；连续轨迹按 decode 更新。动态缓存默认跨请求保温，冷启动按单请求单文件执行。预算指有效载荷，元数据另计。--cache-kib、--cache-mib 与十进制 --cache-mb 互斥。按 [分层协议](tiers.md) 生成 SWEEP、双基线独立验收，禁止用回放产生性能值。
+
+### 1.4　D/F 新增采集与到期分析
 
 每个请求和配置一份 [r10_decode.csv](data/r10_decode.csv)。同表只含普通固定长度 Decode，首步 0，随后连续递增。另存请求清单，绑定版本、场景、设备、试验块、槽数、通知方式、worker、实际并发、缓存状态、归档哈希及校准版本。按请求实例、代次和逻辑前向关联，禁止按时间就近拼接。自然停止与取消按实际发起清单单独复核。
 
@@ -39,10 +94,6 @@ python3 -B tools/deadline10.py "$CONSUMER10" "$OUT/device.json" --steps 255 --pl
 
 工作台一并导入 09/10 JSON。legacy 与 shadow 只到 Host 完成，consumer 以设备放行为终点。分位仅含有效票。迟到或失败占比的下界为确定迟到加失败，上界为总票数减确定按时，均除以计划票数。无任何时间界时范围为 null。脚本不能证明上传字段的真实性。若有失败或严格选项缺证据，返回 2 并保留诊断 JSON。结构错误看 stderr。全中负对照去掉 --require-reads。退出 0 不代表 SLA 通过。
 
-### 1.3　当班产物
-
-独立执行下方第 4 节 D0/SAFE 的正式计划及带探针分段。第 3 节为 09 兼容工具，按新增证据需求使用。原生串行、2 和 4 worker 各冻结 TAP/SHADOW 同条件对照，独立目录。延迟注入命令见 [08 工具](guide08.md)。真实分组回放、缓存策略和最终计划用 [tiers.md](tiers.md)。旧输出不得冒充新测量。
-
 ## 2　准备与自测
 
 在新工作树操作，保留 08 内网补丁。Python 3.10+ 标准库、Node 18+、Linux C++17。预生成 HTML 可直接打开。命令均从仓库根目录执行。
@@ -51,7 +102,7 @@ python3 -B tools/deadline10.py "$CONSUMER10" "$OUT/device.json" --steps 255 --pl
 git clone https://github.com/Wuming-HUST/edge-engram.git
 cd edge-engram
 set -euo pipefail
-OUT="$(mktemp -d "${TMPDIR:-/tmp}/edge10.XXXXXXXX")"
+OUT="$(mktemp -d "${TMPDIR:-/tmp}/edge11.XXXXXXXX")"
 echo "$OUT"
 git rev-parse HEAD > "$OUT/revision"
 python3 -B -m unittest discover -s tests
@@ -124,7 +175,7 @@ done
 
 ## 4　交叉对照和 512 分段
 
-先做同一冻结提示。各时间块内有两种长度和两臂，4 块共 16 次测量。复核单槽事件和路径后先跑单槽。多槽单设计划。若基线尚未恢复，先用 D0/TAP 或 TAP/SHADOW。SAFE/EARLY、D0/LIFE 等使用新目录。正式试验按独立会话另做 [07 配对验收](edge.md)。
+以下作为第 1 节各对照的独立示例，已生成的同一计划不用再跑。先做同一冻结提示。各时间块内有两种长度和两臂，4 块共 16 次测量。复核单槽事件和路径后先跑单槽。多槽单设计划。若基线尚未恢复，先用 D0/TAP 或 TAP/SHADOW。SAFE/EARLY、D0/LIFE 等使用新目录。正式试验按独立会话另做 [07 配对验收](edge.md)。
 
 ```bash
 python3 -B tools/round09.py init "$OUT/pair" --base D0 --candidate SAFE \

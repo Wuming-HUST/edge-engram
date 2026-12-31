@@ -15,8 +15,8 @@ POLICIES = ('row', 'page', 'hybrid', 'decode')
 LAYOUTS = ('code', 'packed')
 
 
-def read_groups(trace, bounds):
-    return grouped(SimpleNamespace(trace=trace, boundaries=bounds, split=0))
+def read_groups(trace, bounds, decode_only=False):
+    return grouped(SimpleNamespace(trace=trace, boundaries=bounds, split=0, decode_only=decode_only))
 
 
 class Cache:
@@ -53,7 +53,7 @@ class Cache:
                     # Keep final access order including duplicates.
                     needed.move_to_end(key)
             stats['misses'][misses] += 1
-        if self.policy != 'decode' or phase == 'decode':
+        if self.policy != 'decode' or phase in ('decode', 'transition'):
             for key in needed:
                 self.lru[key] = None
                 self.lru.move_to_end(key)
@@ -95,18 +95,20 @@ def sweep(a, out):
             freq.update({r for ids in rows for r in ids})
     ranked = sorted(freq, key=lambda r: (-freq[r], r))
     del freq
-    caches = [Cache(p, layout, b*MIB, ranked) for layout in a.layouts for b in a.mib
+    caches = [Cache(p, layout, b, ranked) for layout in a.layouts for b in a.budgets
               for p in (a.policies if b else ['row'])]
     writer = csv.writer(out)
     writer.writerow('trace_id request_id group_id phase tokens layout policy budget_bytes pages'.split())
-    for g, rows in read_groups(a.trace, a.bounds):
+    for g, rows in read_groups(a.trace, a.bounds, a.decode_only):
+        if a.decode_only and int(g['step']) == 0:
+            g['phase'] = 'transition'
         if g['request_id'] in train_ids:
             raise ValueError('training request in evaluation set')
         for cache in caches:
             pages = cache.observe(g['phase'], rows)
             writer.writerow([g[k] for k in ('trace_id','request_id','group_id','phase','tokens')]
                             + [cache.layout,cache.policy,cache.budget,pages])
-    return dict(schema='cache-1', source='address', trace=fingerprint(a.trace,a.bounds),
+    return dict(schema='cache-1', source='address', decode_only=a.decode_only, trace=fingerprint(a.trace,a.bounds),
                 train=train_hash, rows=[s for c in caches for s in c.summary()])
 
 
@@ -116,13 +118,17 @@ def main():
     p.add_argument('bounds')
     p.add_argument('out', type=Path)
     p.add_argument('--train', nargs=2)
-    p.add_argument('--mib', nargs='+', type=int, default=[0,1,4,16,32,64,128])
+    unit = p.add_mutually_exclusive_group()
+    unit.add_argument('--mib', nargs='+', type=int)
+    unit.add_argument('--kib', nargs='+', type=int)
+    p.add_argument('--decode-only', action='store_true', help='eval D groups from step 0, no Prefill')
     p.add_argument('--policies', nargs='+', choices=POLICIES, default=['row','page','decode'])
     p.add_argument('--layouts', nargs='+', choices=LAYOUTS, default=['code'])
     a = p.parse_args()
-    if min(a.mib)<0 or any(len(set(x))!=len(x) for x in (a.mib,a.layouts,a.policies)):
+    values = a.kib or a.mib or [0,1,4,16,32,64,128]
+    if min(values)<0 or any(len(set(x))!=len(x) for x in (values,a.layouts,a.policies)):
         p.error('use distinct, nonnegative budgets and distinct policies/layouts')
-    a.mib = sorted(set([0]+a.mib))
+    a.budgets = sorted({0} | {v*(1024 if a.kib else MIB) for v in values})
     try:
         a.out.mkdir(parents=True,exist_ok=False)
         with (a.out/'groups.csv').open('x',newline='') as f:

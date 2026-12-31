@@ -1,6 +1,6 @@
 # 边端 Engram 需要多少 DDR？
 
-[最小缓存工作台](cache.html) · [10 在线计划](execution10.md) · [09 采集合同](execution09.md) · [07 容量验收](edge.md) · [交班](handoff.md)
+[最小缓存工作台](cache.html) · [11 在线计划](execution11.md) · [09 采集合同](execution09.md) · [07 容量验收](edge.md) · [交班](handoff.md)
 
 **要验证的假设**　NPU 主干不变时，CPU 可以利用已确认 Token 提前算出 16 个地址。若最后一页读完并完成回填的时间早于消费点，小缓存甚至零跨步缓存也可能满足时延约束。若 DDR 已能满足容量与业务要求，记录无需 SSD 的范围。只有在固定预算下全 DDR 无法达到目标、分层方案通过且释放空间能用于业务时，才支持该场景需要 SSD。
 

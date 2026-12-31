@@ -22,3 +22,11 @@ const r=ctx.compare('file',{schema:'edge-09',platform:'proxy',incomplete:[],trac
 assert.equal(r.at(-1),2)
 assert.equal(r[6],8)
 console.log('cache workbench OK')
+const pure=vm.runInContext('JSON.parse(JSON.stringify(sample))',ctx)
+pure.source='address'
+pure.decode_only=true
+pure.rows=pure.rows.filter(r=>r.phase==='decode')
+for(const r of pure.rows) r.phase='transition'
+ctx.load(pure)
+assert.match(get('source').textContent,/纯 Decode/)
+assert.equal(get('phase').value,'transition')

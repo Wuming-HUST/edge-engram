@@ -2,7 +2,7 @@
 <style>
 body{margin:auto;max-width:1100px;padding:0 4% 8%;font:16px/1.75 system-ui;color:#183347;background:#f6f9fa}
 nav{position:sticky;top:0;background:#153748;padding:13px;border-radius:0 0 10px 10px;display:flex;justify-content:space-evenly;flex-wrap:wrap;gap:6px}nav a{color:white;text-decoration:none}section{scroll-margin-top:72px;margin-top:24px;padding:3%;background:white;border-radius:14px;overflow:auto}h1{font-size:1.7em;border-bottom:3px solid #128477}h2{color:#116e66;font-size:1.24em;margin-top:2em}a{color:#116e66}table{border-collapse:collapse;min-width:650px;width:100%;font-size:0.93em}th,td{padding:10px;border-bottom:1px solid #d8e4ea;text-align:left;vertical-align:top}th{background:#e6f3f2}li{margin:.6em 0}pre{padding:12px;overflow:auto;background:#edf3f5}code{overflow-wrap:anywhere}colgroup{display:none}
-</style><nav><a href="#README">总计划</a><a href="#tiers">分层卸载</a><a href="#GUIDE">指南</a><a href="#execution10">计划 10</a><a href="#execution09">计划 09</a><a href="#implementation09">代码 09</a><a href="#guide08">旧命令</a><a href="#execution08">专项 08</a><a href="#handoff">交班</a><a href="#edge">单 die 07</a><a href="#a2">A2 探针</a><a href="#validation">执行</a><a href="#next">协议</a><a href="#capture">采集</a><a href="#profiling">映射</a><a href="#storage">存储</a><a href="#acceptance">验收</a><a href="#workbench">建模</a></nav><section id="README"><h1>边端 Engram · DDR 与 SSD
+</style><nav><a href="#README">总计划</a><a href="#tiers">分层卸载</a><a href="#GUIDE">指南</a><a href="#execution11">计划 11</a><a href="#cpu11">核预算</a><a href="#execution10">计划 10</a><a href="#execution09">计划 09</a><a href="#implementation09">代码 09</a><a href="#guide08">旧命令</a><a href="#execution08">专项 08</a><a href="#handoff">交班</a><a href="#edge">单 die 07</a><a href="#a2">A2 探针</a><a href="#validation">执行</a><a href="#next">协议</a><a href="#capture">采集</a><a href="#profiling">映射</a><a href="#storage">存储</a><a href="#acceptance">验收</a><a href="#workbench">建模</a></nav><section id="README"><h1>边端 Engram · DDR 与 SSD
 分层卸载</h1>
 <p><strong>研究目标</strong>　固定 NPU
 主干与模型语义，找出给定工作负载和时延约束下，Engram 最少需要多少
@@ -13,15 +13,17 @@ DDR。先测原生和全 DDR，再看小缓存配合 SSD
 href="cache.html">最小缓存工作台</a></strong> · <a
 href="tools/cache_sweep.py">回放脚本</a> · <a
 href="edge.html">整机验收</a></p>
-<p><strong>执行版 10 · Qwen4-35B-A3B W4A8C8 · 边端单
+<p><strong>执行版 11 · Qwen4-35B-A3B W4A8C8 · 边端单
 die、TP1</strong></p>
-<p><strong>结论</strong>　单物理槽已用独立完成事件回收，短输出两对 ITL
-仍约 +2.30%。真实 SSD 旁路读回的 Code
-匹配原始分片，主模型仍走原生查表。下一步测消费截止点、验证真实供数，再选最小
-DDR。</p>
-<p><strong><a href="#GUIDE">内网 Agent 从这里开始</a></strong> · <a
-href="#execution10">10 评审与计划</a> · <a href="#execution09">09
-历史</a> · <a href="#implementation09">代码修改与打点</a> · <a
+<p><strong>当前结论</strong>　上一轮 12 个时间块的 24 项比较中，单槽全
+DDR 供数均慢于原生。已能更早获得 Token，原生池也已完成 SSD
+旁路读取。模型直接消费
+SSD、真实设备截止、整套服务实际占核和净释放仍待测。</p>
+<p><strong><a href="#execution11">元旦 48–72 小时实验计划</a></strong> ·
+<strong><a href="#cpu11">8 物理核 / 16 线程测量</a></strong> ·
+<strong><a href="#GUIDE">内网 Agent 从这里开始</a></strong> · <a
+href="#execution10">10 历史</a> · <a href="#execution09">09 历史</a> ·
+<a href="#implementation09">代码修改与打点</a> · <a
 href="#execution08">08 历史</a> · <a href="AGENTS.md">工作约定</a> · <a
 href="#handoff">交班</a> · <a href="#edge">07 容量协议</a> · <a
 href="#a2">A2 注入与采集</a> · <a href="#validation">分组和 E5</a> · <a
@@ -34,9 +36,9 @@ href="edge.html">容量与在线时间工作台</a> · <a
 href="workbench.html">原有推理与带宽建模</a> · <a
 href="#workbench">输入说明</a>。本地打开
 HTML，默认合成示例。真实结果仅在内网导入。</p>
-<h2>实验进度 · 2026-12-30</h2>
-<p><strong>当前决策</strong>　按实验方 09
-午后冻结摘要更新，先前轮次单列，保留此前 TP2
+<h2>实验进度 · 2026-12-31</h2>
+<p><strong>当前决策</strong>　按实验方 10
+收盘摘要更新，先前轮次单列，保留此前 TP2
 作为历史记录。固定短输入的功能通过不代表整机性能达标。本仓库未独立复现实机数据。首轮只迁移约
 19.074 GiB INT8 Code，Scale 约 2.384 GiB
 持续常驻。前者是毛容量上限，实际收益必须扣除额外占用。</p>
@@ -49,6 +51,30 @@ HTML，默认合成示例。真实结果仅在内网导入。</p>
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>10 同核预算待测</td>
+<td>4 worker 是读线程数，整组实际物理占用未知</td>
+<td>整套服务 T8 作为上限，T6 为预留场景，采 CPU
+秒、调度切片和有效核集</td>
+</tr>
+<tr>
+<td>10 全 DDR</td>
+<td>三轮 256 输出增量约 +2.52% 至 +6.10%，512 约 +4.35% 至
++10.09%。跨窗补跑单列。取消会话已核清，3 正常含恢复加 1 取消共 102
+票</td>
+<td>同核 D0、SAFE 和提前供数，查提交与交付</td>
+</tr>
+<tr>
+<td>10 真实旁路与数值</td>
+<td>旧 4 worker 稳态 P99 复核后与串行接近。新原生池 4 worker 比 1 worker
+旁路内部 P50 约低 71%。隔离反量化 522240 个 BF16 元素一致</td>
+<td>验证真实供数、完整图、首块与续块</td>
+</tr>
+<tr>
+<td>10 提前取数与缓存</td>
+<td>254 个稳态样本均早于旧发布点。1 MiB 行缓存短轨迹 48/254 组全中</td>
+<td>补真实设备截止、纯 Decode 过渡、连续请求与 KiB 档</td>
+</tr>
 <tr>
 <td>09 SAFE</td>
 <td>固定短输出下 3 条 SAFE 的 765
@@ -176,12 +202,9 @@ MB 行缓存的 28.319% 使用新的分母，两者不可相加。128 MB 下全�
 87255/319484 个位置（27.31%），报告的首次行缺失占比约 97.25%，按
 Σfirst_rows / Σunique_miss_rows 复核。它不代表物理冷页比例。128 MB
 只含有效行，另计索引与缓冲。</p>
-<p><strong>从这里开始</strong>　按 <a href="#GUIDE">10 指南</a>
-先复算旧票据，再执行 <a href="#execution10">10 计划</a>。A2-P
-仅诊断。另用独立会话生成冷热页表。首块、续块、稳态 Decode
-分别验证。最后报告性能约束内最大已测卸载量、净释放最高配置和额外 KV
-收益。以下 P0–P4 为原项目里程碑，当前优先级以 execution10.md
-为准，容量验收沿用 edge.md。</p>
+<p><strong>从这里开始</strong>　按 <a href="#GUIDE">11 指南</a> 和 <a
+href="#execution11">11 分支计划</a> 执行。下方 P0–P4
+为历史里程碑，正式容量协议见 edge.md。</p>
 <h2>1　先定边界</h2>
 <ul>
 <li><strong>线一负责计算窗口和端到端。</strong>
@@ -343,7 +366,7 @@ W = need − t0。</li>
 <p>第一项是 SDM
 的实际介质与访问接口。第二项是内网业务已有的延迟上限、吞吐容差和资源预算。第三项是最终接入运行时能否在第一层前提交、第二层前才等待。前两项未定时可先产出窗口、服务曲线和缓存收益曲线，不提前声明无损。</p>
 </section><section id="tiers"><h1>边端 Engram 需要多少 DDR？</h1>
-<p><a href="cache.html">最小缓存工作台</a> · <a href="#execution10">10
+<p><a href="cache.html">最小缓存工作台</a> · <a href="#execution11">11
 在线计划</a> · <a href="#execution09">09 采集合同</a> · <a
 href="#edge">07 容量验收</a> · <a href="#handoff">交班</a></p>
 <p><strong>要验证的假设</strong>　NPU 主干不变时，CPU 可以利用已确认
@@ -501,34 +524,121 @@ SLA、功耗与热稳态。OOM
 确定性寻址</a>、<a href="https://arxiv.org/abs/1811.05922">Bandana
 共访问布局</a>、<a href="https://arxiv.org/abs/2312.11514">LLM in a
 Flash 数据聚合</a>。目标机收益仍需实测。</p>
-</section><section id="GUIDE"><h1>Edge Engram 10 · 内网 Agent
+</section><section id="GUIDE"><h1>Edge Engram 11 · 内网 Agent
 操作指南</h1>
-<p><a href="#execution10">本轮计划及 09 评审</a> · <a href="#tiers">最小
-DDR 目标</a> · <a href="#implementation09">代码改造与打点</a> · <a
-href="round09.html">逐票工作台</a> · <a href="#handoff">交班</a></p>
+<p><a href="#execution11">48–72 小时排期、分支与停止条件</a> · <a
+href="#cpu11">核预算和调度切片</a> · <a href="#tiers">分层目标</a> · <a
+href="#implementation09">打点位置</a> · <a href="#handoff">交班</a></p>
 <h2>1　直接交给 Agent</h2>
 <blockquote>
-<p>读取 AGENTS.md、tiers.md 和 execution10.md。先核对 09
-的会话分母与两次旁路首步/稳态，不重跑已完成的单槽冒烟。固定 NPU
-主干，停止 CPU 整模对照。新授权窗口内，在隔离实例沿用已核验的单槽
-gate，同时安排消费截止校准和提前触发、真实跨槽与 SSD
-反量化正确性、原生持久队列对照。无窗口可做复算、开发、自测和缓存回放。缺时钟界仍测每段时延，禁止用整个
-ITL 推算可隐藏时间。先交每项最小产物或具体阻塞，按最小 DDR
-与业务收益作决策。</p>
+<p>从 AGENTS.md、execution11.md 和 cpu11.md
+开始。按已分配窗口和设备串行上卡，留最后 1 h 排空恢复。第一项核对 T8
+的物理拓扑和整套服务 cgroup，先用同预算 D0 对
+SAFE。把真实采样后的提前出口、原生 reader 和安全槽按 D/E/F 接通，另测 C
+的真实消费截止。不能取得时间界仍可做正确性和无探针配对。根据实测分支做
+X、G、H、J。无卡先做 L，不重复旧 SSE
+或纯旁路扫描。每两小时写进度和下个决定，每六小时出简报，交班附计划、失败记录、SHA
+与恢复证明。任何结果都标明实际 CPU
+预算、真实读取和实际模型消费范围。</p>
 </blockquote>
-<h3>1.1　旧数据先复算</h3>
-<p>以下示例统一在仓库根目录运行。首次使用先做第 2 节。正式 OUT
-为仓库外新建的内网目录。QD1、QD4 变量指向已有的 <a
-href="data/r09_shadow.csv">09 格式</a> 真实旁路记录，若只有 JSON
-摘要则回到逐票原始文件。不要从分位数生成假记录。</p>
-<pre class="bash"><code>python3 -B tools/deadline10.py &quot;$QD1&quot; &quot;$OUT/q1.json&quot; --steps 255 --platform proxy --mode legacy --require-reads
-python3 -B tools/deadline10.py &quot;$QD4&quot; &quot;$OUT/q4.json&quot; --steps 255 --platform proxy --mode legacy --require-reads</code></pre>
-<p>分别记录 all、transition、steady 的有效票数、enqueue_done
-分位数和最慢票号。归档中 step 0 属于 Prefill→Decode 过渡。P50
-取中位数，P95/P99
-使用最近秩。确认每次只有一个被测请求，warmup、重试和掉票按原始清单单列。旧记录缺
-publish 到接收的时间，不能反填。</p>
-<h3>1.2　新增采集与到期分析</h3>
+<p>公共仓库只提供计划、离线工具和采集合同，内网 Agent
+负责在隔离副本接入实际 vLLM-Ascend、10 的 tap、原生读池及 09 单槽
+gate。<strong>本页命令不启动模型或申请资源</strong>。先按第 2
+节自测，正式使用独立的持久 OUT。核表与 CPU 采样命令见 <a
+href="#cpu11">cpu11.md</a>。</p>
+<h3
+id="11-只生成计划按结果选择执行">1.1　只生成计划，按结果选择执行</h3>
+<p>每个目录绑定一个设备、核表、代码版本、worker
+数、提示、缓存状态和计时模式。设置 DEVICE 为实际分配的设备标签。以下为
+T8、首个固定提示的候选计划。不要将此循环改成无条件上卡。新标签需同步添加到内网
+runner 的白名单和真实路径证明中，禁止仅改名称。扩样、T6
+和其他配置另建目录并冻结新 seed。</p>
+<pre class="bash"><code>mkdir &quot;$OUT/plans&quot;
+while read -r base test blocks seed; do
+  python3 -B tools/round09.py init &quot;$OUT/plans/$base-$test&quot; \
+    --device &quot;${DEVICE:?assigned die}&quot; --case fixed01 --blocks &quot;$blocks&quot; \
+    --base &quot;$base&quot; --candidate &quot;$test&quot; --seed &quot;$seed&quot;
+done &lt;&lt;&#39;PAIRS&#39;
+D0 SAFE 4 101
+TAP SHADOW 2 102
+SAFE EARLY 2 103
+D0 EARLY 2 104
+EARLY SSD0 2 105
+D0 SSD0 2 106
+SSD0 SSD_CACHE 2 107
+D0 MIXED 2 108
+PAIRS
+sha256sum &quot;$OUT&quot;/plans/*/plan.json &gt; &quot;$OUT/plans.sha256&quot;</code></pre>
+<p>报告用第 4 节的方法，单目录示例为下。plan
+只保证行序与参数。将核表、warmup、服务启动与请求时间、代次、实际路径、快照、clocks、提示摘要和失败
+attempt 独立归档。扩样不能覆盖原输出。</p>
+<pre class="bash"><code>sha256sum -c &quot;$OUT/plans.sha256&quot;
+python3 -B tools/round09.py report &quot;$OUT/d0-safe.json&quot; --platform proxy --paired &quot;$OUT/plans/D0-SAFE&quot;</code></pre>
+<h3>1.2　C 的同设备时钟输入</h3>
+<p>每个完整固定输出请求对一份 <a
+href="data/r11_window.csv">r11_window.csv</a>。配同 Token
+序、同图拓扑、同消费依赖，保留两次运行 ID。脚本只接受设备上 t0
+之后才执行 entry 的路径。其他依赖拓扑先核查 DAG。各 run
+可有不同起点，频标必须一致。</p>
+<table>
+<thead>
+<tr>
+<th>列</th>
+<th>要求</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>step / token_index / forward_index</td>
+<td>均为整数，前两者从 0 连续，forward_index 为
+i+1。第一张票属于过渡。固定输出 256 对应 255 票</td>
+</tr>
+<tr>
+<td>ref_id / run_id / status / verified</td>
+<td>不同运行标识，全表各自唯一。成功 ok。仅在同票
+ID、代次、桶、时钟和数据来源独立核对后填 1。缺失行保留并标失败</td>
+</tr>
+<tr>
+<td>ref_t0 / ref_entry / ref_pre / ref_post / ref_end</td>
+<td>预满足参考的实际设备采样后、入口、第一处必要依赖前后和步末原始
+ticks。t0…end 为在线同定义的本次记录</td>
+</tr>
+<tr>
+<td>release_lo / release_hi</td>
+<td>本代真实放行前后夹逼，使用在线设备时钟。不能以 record 返回、reader
+done 或晚到的单个 stamp 充当精确放行。未知两者留空</td>
+</tr>
+<tr>
+<td>error</td>
+<td>放行夹逼之外的总误差上界，单位 ticks。未知留空，不准以 0 占位</td>
+</tr>
+</tbody>
+</table>
+<pre class="bash"><code>python3 -B tools/window11.py &quot;$WINDOW_CSV&quot; &quot;$OUT/window.json&quot; --steps 255</code></pre>
+<p>分 transition、steady、all 和逐票输出，delta_wait
+扣预满足开销。slack_min/max 为保守余量，正为早。unknown 或失败返回
+2，区间跨零 uncertain 仍需解释。退出 0 只表示数据可计算。跨时钟映射与
+Host 各段另用下表。无原始设备放行界不生成假数据。</p>
+<h3>1.3　L/H 小缓存扫描</h3>
+<p>纯 Decode 复核使用独立 D 轨迹和真实 <a
+href="data/boundaries.csv">边界表</a>。每个请求从 step 0 起连续、每组 1
+token，全写 decode，轨迹每行均为 D。首步只在输出中单列
+transition，正常更新缓存。不得把第一张票伪装成 Prefill。连续实测则使用原
+first / next / decode 和 P / D 标记，不传
+--decode-only。每个调参集合单独建目录。</p>
+<pre class="bash"><code>python3 -B tools/cache_sweep.py &quot;$D_TRACE&quot; &quot;$D_BOUNDS&quot; &quot;$OUT/short&quot; \
+  --decode-only --kib 0 64 128 256 512 1024 4096 --policies row page decode
+python3 -B tools/cache_sweep.py &quot;$PD_TRACE&quot; &quot;$PD_BOUNDS&quot; &quot;$OUT/continuous&quot; \
+  --kib 0 64 128 256 512 1024 4096 16384 65536 131072 --policies row page decode
+# 仅在已有实测切分点、会话及候选预算后生成容量计划。下例要求 sweep 含 100% 档
+python3 -B tools/edge_plan.py &quot;$SWEEP&quot; &quot;$SESSIONS&quot; &quot;$OUT/full.csv&quot; \
+  --pct 100 --cache-kib 0 256 512 1024 --strategy row --repeats 2</code></pre>
+<p><a href="cache.html">缓存工作台</a> 读取 cache.json。groups.csv
+保存逐组应用页数。仅 Decode 缓存策略也计入 transition；连续轨迹按 decode
+更新。动态缓存默认跨请求保温，冷启动按单请求单文件执行。预算指有效载荷，元数据另计。--cache-kib、--cache-mib
+与十进制 --cache-mb 互斥。按 <a href="#tiers">分层协议</a> 生成
+SWEEP、双基线独立验收，禁止用回放产生性能值。</p>
+<h3>1.4　D/F 新增采集与到期分析</h3>
 <p>每个请求和配置一份 <a
 href="data/r10_decode.csv">r10_decode.csv</a>。同表只含普通固定长度
 Decode，首步
@@ -587,19 +697,13 @@ python3 -B tools/deadline10.py &quot;$CONSUMER10&quot; &quot;$OUT/device.json&qu
 null。脚本不能证明上传字段的真实性。若有失败或严格选项缺证据，返回 2
 并保留诊断 JSON。结构错误看 stderr。全中负对照去掉 --require-reads。退出
 0 不代表 SLA 通过。</p>
-<h3>1.3　当班产物</h3>
-<p>独立执行下方第 4 节 D0/SAFE 的正式计划及带探针分段。第 3 节为 09
-兼容工具，按新增证据需求使用。原生串行、2 和 4 worker 各冻结 TAP/SHADOW
-同条件对照，独立目录。延迟注入命令见 <a href="#guide08">08
-工具</a>。真实分组回放、缓存策略和最终计划用 <a
-href="#tiers">tiers.md</a>。旧输出不得冒充新测量。</p>
 <h2>2　准备与自测</h2>
 <p>在新工作树操作，保留 08 内网补丁。Python 3.10+ 标准库、Node
 18+、Linux C++17。预生成 HTML 可直接打开。命令均从仓库根目录执行。</p>
 <pre class="bash"><code>git clone https://github.com/Wuming-HUST/edge-engram.git
 cd edge-engram
 set -euo pipefail
-OUT=&quot;$(mktemp -d &quot;${TMPDIR:-/tmp}/edge10.XXXXXXXX&quot;)&quot;
+OUT=&quot;$(mktemp -d &quot;${TMPDIR:-/tmp}/edge11.XXXXXXXX&quot;)&quot;
 echo &quot;$OUT&quot;
 git rev-parse HEAD &gt; &quot;$OUT/revision&quot;
 python3 -B -m unittest discover -s tests
@@ -703,7 +807,9 @@ done</code></pre>
 <p>只采到一项时单独执行对应命令。报告中的旁路统计为 Host
 端结果。早于参考截止点只能进入后续设备消费验证。</p>
 <h2>4　交叉对照和 512 分段</h2>
-<p>先做同一冻结提示。各时间块内有两种长度和两臂，4 块共 16
+<p>以下作为第 1
+节各对照的独立示例，已生成的同一计划不用再跑。先做同一冻结提示。各时间块内有两种长度和两臂，4
+块共 16
 次测量。复核单槽事件和路径后先跑单槽。多槽单设计划。若基线尚未恢复，先用
 D0/TAP 或 TAP/SHADOW。SAFE/EARLY、D0/LIFE
 等使用新目录。正式试验按独立会话另做 <a href="#edge">07
@@ -740,8 +846,638 @@ href="diagnosis.html">08 诊断</a> 继续处理 D0–D7、worker/gate
 edge_report.py 的报告。<a href="workbench.html">计算建模</a>
 单独校准目标芯片。按 <a href="#handoff">交班模板</a>
 填证据与下一决策。新代码只保留在批准的实验副本及内网归档，检查恢复、服务和未完成票。</p>
+</section><section id="execution11"><h1>执行版 11 · 元旦 48–72
+小时实验计划</h1>
+<p><a href="#GUIDE">Agent 命令</a> · <a href="#cpu11">核预算与测量</a> ·
+<a href="#tiers">分层目标</a> · <a href="#execution10">设备打点</a> · <a
+href="#implementation09">代码定位</a> · <a href="#edge">容量协议</a> ·
+<a href="#handoff">交班</a></p>
+<p><strong>第一决策</strong>　在整套推理服务最多使用 8 个物理核、16
+个逻辑 CPU 时，提前拿到已采样的 Token，能否让下一步真实消费 SSD
+行且不拖慢主干？若能，找出最少要留多少
+DDR。若不能，交付首先卡住的阶段、能解释它的单变量实验证据及下一条可行路线。48
+小时先争取真实闭环，第三天优先排除 Prefill 和内存副本造成的假收益。</p>
+<h2>1　出发点与不再重复的试验</h2>
+<p>根据实验方 10
+冻结报告，公开仓库未复核内网原始文件。冻结前已完成的机制复用，不把旧测量纳入新分母。</p>
+<table>
+<thead>
+<tr>
+<th>10 的证据</th>
+<th>11 的判断</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SAFE 对原生在 12 个时间块 × 2 个长度共 24 项配对全慢。连续首试成功轮
+256 / 512 分别约 +2.52% / +4.74%</td>
+<td>24
+项并非独立会话。编译并行轮和跨窗补跑轮为辅助，长度效应未定。先同核复现并定位全
+DDR 固定代价</td>
+</tr>
+<tr>
+<td>3 次正常（含恢复）加一次取消共 102 票。隔离槽核 522240 个 BF16
+元素逐位匹配，隔离双槽 8 次排队成功</td>
+<td>保留 d0d129 单槽 sync_ctrl 作为安全对照。仍缺整模 SSD 供数、实际全局
+ID、padding 和跨代安全。不能取消完成事件</td>
+</tr>
+<tr>
+<td>旧 Python 4 worker 稳态 P99 与串行接近，最大值更高。新原生池 4
+worker 旁路内部 P50 较 1 worker 约降 71%，只允许一张活跃票</td>
+<td>4 是候选线程数。实际软件在途、设备 QD、物理核和整组 CPU
+秒各有分母。先比较 2/4，共池下没有稳定优势选较少 worker</td>
+</tr>
+<tr>
+<td>新 tap 在同请求早于旧 publish 的稳态样本 254/254。延迟扫描为 1
+个零档加 10 个非零档</td>
+<td>旧 publish、客户端 SSE
+均非消费点。高分位提前量无法保证慢样本，查逐票不及率、余量下尾与最长连续超窗。停止独立
+SSE 扫描</td>
+</tr>
+<tr>
+<td>单短轨迹 1 MiB 行缓存下 48/254 组全中，仍有 206 组需补行</td>
+<td>小档下探；先修复首个 Decode 被当 Prefill
+的统计。不能由此选择部署容量</td>
+</tr>
+</tbody>
+</table>
+<h2>2　值班时钟与资源规则</h2>
+<p>以实际批准的开始时间 H0 计时。元旦示例为北京时间 2027-01-01 00:00 至
+01-03 00:00，若获三天窗口可延至 01-04 00:00。实际截止取授权截止与
+H0+计划时长较早者。示例不授予机器权限。启动时写入绝对起止、允许的设备与核池、工作目录、停止标记和原服务健康基线。无可用设备先做离线项。只在已分配的隔离实例操作一套实验服务，原服务、共享
+daemon、权重及其他任务保持不动。</p>
+<table>
+<thead>
+<tr>
+<th>相对时间</th>
+<th>必交产物</th>
+<th>条件分支和超时后的替代</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0–3 h</td>
+<td>A 环境、核表、校验、单臂耗时、样本清单</td>
+<td>缺 SMT2 走 S8；无隔离资源走 L。核组无法核实时只出诊断</td>
+</tr>
+<tr>
+<td>3–9 h</td>
+<td>B 同预算 D0/SAFE 四块，CPU 诊断、分段样本</td>
+<td>若已有符合 A 的本窗口配对直接去 C。D0 自身不稳先做 B0，跳过重复
+SAFE</td>
+</tr>
+<tr>
+<td>9–16 h</td>
+<td>C 真实参考截止、放行验证，D 的同票无供数联调</td>
+<td>C 最多 4 h 调试后交已有边界；不等时钟继续 D。若完全无上卡时段改
+L</td>
+</tr>
+<tr>
+<td>16–24 h</td>
+<td>D 提前 Token + 原生池，E 全 DDR 模型消费、取消与数值</td>
+<td>提前出口错误则退回 observed。供数未过只跑 D 旁路、C 或 L。24 h
+强制交班</td>
+</tr>
+<tr>
+<td>24–34 h</td>
+<td>F 零缓存 SSD 真实供数，比较同路径 DDR 和原生</td>
+<td>E 固定成本明显且无法下降则先做 X；仍留一次安全 SSD
+诊断，暂停大矩阵</td>
+</tr>
+<tr>
+<td>34–41 h</td>
+<td>G 连续 Prefill/Decode 读量、首块与续块；T6 复验</td>
+<td>F 已优先通过直接去 G。F 不可用仍测连续旁路和 L，区分阶段</td>
+</tr>
+<tr>
+<td>41–47 h</td>
+<td>H 至少一个相邻容量对照或 X 定位。按余时补最有价值的一项</td>
+<td>若只有 48 h，优先交付单变量闭环，缺项列清，不开长任务</td>
+</tr>
+<tr>
+<td>47–48 h</td>
+<td>两天快照、校验、恢复或三天检查点</td>
+<td>48 h 窗口至此结束。只有更长授权才继续</td>
+</tr>
+<tr>
+<td>48–58 h</td>
+<td>第三天 G/H 两阶段接通、S8 或 T6、混合页与小缓存复验</td>
+<td>若前序失败，按 X
+修正一项后回到失败门禁。仍不通做留出回放与缺口报告</td>
+</tr>
+<tr>
+<td>58–68 h</td>
+<td>J 资源与业务验证，独立确认或失败边界</td>
+<td>有入围档先复测相邻档和留出。无入围档只给可证下限、瓶颈和反例</td>
+</tr>
+<tr>
+<td>68–71 h</td>
+<td>最优候选冷热切换、长稳态或边界复验</td>
+<td>不够完成一个整块就只做分析、审计和补图</td>
+</tr>
+<tr>
+<td>最后 1 h</td>
+<td>K 排空、清理、快照、交班、复核</td>
+<td>任何总时长都保留最后一小时。不能以补轮为由延长</td>
+</tr>
+</tbody>
+</table>
+<p><strong>排程按证据推进，表中时间是上限建议。</strong>
+条件已满足立即跳下一项。每 2 h、阶段切换、失败、重启时持久化
+journal.jsonl，追加
+time、deadline、stage、run、attempt、plan_sha、设备/核表、状态、产物
+SHA、失败原因、下一动作与恢复结果。重启按已验 SHA
+和原始清单续做，不能只信进度文本。每 6 h
+产出简报。空闲可做离线工作，不与计时并行编译、压测、扫描 SSD
+或做大归档。</p>
+<ul>
+<li>用 2 个 fresh 进程耗时估单行预算，随后取同类最近 8 条 P90（不足 8
+取最大）。整块预算 = 行数 × 单行预算 ×
+1.3。若余时不足整块加收尾，降到预先声明的 2 块探索或转离线。每方案最多 1
+次修复复测和 1
+次扩样。优先级为正确性、同核主干、真实供数、阶段瓶颈、容量、扩展。</li>
+<li>首次启动超时建议 15 min，普通短请求 120 s，长请求先测 D0 后冻结为
+max(120 s, 3×D0
+同长度耗时)。卡死停止接新票，按协议排空，超时隔离该代，终止仅本实验确认归属的进程，重新验证原服务和源码。出现原服务异常、越权风险或恢复失败立即停上卡、保留现场并通知负责人。</li>
+<li>启动失败或设备被占，等待 5、15 min 各查一次；仍冲突转 L，之后每 30
+min
+只读检查。被调度器回收立即释放，未重新获分配前不重启，不改进程名躲避。exit137
+同时查 cgroup memory.events、运行日志与调度器记录，原因不明写
+unknown。换 die、换核形状、新时段另建配对。外部中断标整块无效，保留所有
+attempt，新块重跑两臂。模型错误或超时记失败，不允许重试覆盖。</li>
+</ul>
+<h2>3　指标、实验臂与共同准入</h2>
+<p>固定 Qwen4-35B-A3B W4A8C8、vLLM-Ascend、TP1、单
+die、BS1、默认异步深度 2、MTP/prefix off、相同图桶和 KV 预算。CPU
+仅寻址和供数。A3 是
+proxy。每次记录实际命中路径、线程与流、源码/补丁/权重摘要、布局、请求与完整输出。各臂共享同一冻结提示和贪心配置。每行
+fresh
+服务、相同启动热身和一次同长度请求热身，再测一次；单列首次请求。冷缓存轮在热身后明确重置本实验用户缓存，设备热状态另记。不可清全机缓存。性能轮关闭逐票探针，低频计数和校验同等开启。诊断轮另标
+probe 并测探针扰动。</p>
+<table>
+<thead>
+<tr>
+<th>名称</th>
+<th>唯一用途</th>
+<th>配对回答</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D0</td>
+<td>原生 NPU 查表，保留原图与原表</td>
+<td>部署性能基准</td>
+</tr>
+<tr>
+<td>SAFE</td>
+<td>观察到真实输入后 CPU DDR 供数，单槽，独立 done Event</td>
+<td>SAFE−D0 是整个桥的净代价</td>
+</tr>
+<tr>
+<td>REF</td>
+<td>与候选同图，预满足槽数据，带相同探针</td>
+<td>仅诊断参考窗口，禁止计入性能或读取收益</td>
+</tr>
+<tr>
+<td>EARLY</td>
+<td>只把 SAFE 触发改成已确认 Token 的提前出口</td>
+<td>EARLY−SAFE 是提前路径净效果。若替换池或通知机制，先让 SAFE
+同版复测</td>
+</tr>
+<tr>
+<td>TAP / SHADOW</td>
+<td>同一提前出口，分别空任务与真实 SSD 读，仍由原生供数</td>
+<td>SHADOW−TAP 只测旁路干扰</td>
+</tr>
+<tr>
+<td>SSD0</td>
+<td>与 EARLY 同一路径，仅 Code 来源改成 SSD，零跨票缓存</td>
+<td>SSD0−EARLY 是存储增量。SSD0−D0 才是总损失</td>
+</tr>
+<tr>
+<td>SSD_CACHE / MIXED</td>
+<td>同一 SSD 路径分别加行缓存、固定热页并限制动态缓存</td>
+<td>比 SSD0 和同预算混合。保留全 DDR 与原生双基线</td>
+</tr>
+</tbody>
+</table>
+<p>同一张计划只允许一对臂、一种核形状、一个 worker
+数和一个策略。除另有安排，每个 case 先 2 镜像块筛选（8
+行），优先项扩到独立的 4 块（16 行）。同块包含两臂 ×
+256/512，顺序预随机且下一块反序。两长度共享时间块，不能算两个独立会话。完整计划及命令见
+<a href="#GUIDE">指南</a>。新旧实现用目录、配置哈希和 case
+隔离，禁止拿跨时段均值相减。固定 N 输出有 N−1
+个生成间隔和普通前向，末次采样不预取；取消与自然停止按实际前向清单核算。</p>
+<ul>
+<li>先跑正确性请求，再计性能。短输出 1/2/16、固定 256/512、自然 EOS、跨
+chunk 长输入、两请求换历史、取消后恢复。覆盖实际生产桶；padding
+和多槽单列。核对全量
+IDs、内容、finish、请求与代次、源行、设备槽、BF16、事件与回收。无声退回
+D0、错位、旧代写、丢票、短读、超时任何一项出现，封存该版本，停止接管。不得补零继续。</li>
+<li>每次保存服务端 TTFT、prefill、ITL
+sum/count、TPOT、客户端总时延、有效 token/s、频率/负载/功耗可见性、<a
+href="#cpu11">整组 CPU</a> 与峰值内存。ITL =
+sum/count，count=N−1。g=同块同长度候选 ITL−基线
+ITL，损失=g/基线。P95/P99
+只用真实逐步数据，报告样本量和最差五步。无原始间隔不得从均值还原。</li>
+<li>分支阈值为资源分配规则。4 块中同一长度至少 3 块同方向才扩大该方向，2
+块需 2 块同向才提名；若不一致最多补一套 4
+块，仍不明则保留两候选，转下一个独立试验。双长度分别判定。全部关键指标严格初筛仍按
+<a href="#edge">07</a>，无“慢 1% 就算持平”的放宽。</li>
+</ul>
+<h2>4　操作卡与分支</h2>
+<h3>A / B　先回答核够不够、DDR
+慢在哪里</h3>
+<ol type="1">
+<li>按 <a href="#cpu11">cpu11.md</a> 冻结
+T8。核对历史档有无完整调度证据，缺失就写 unknown，不从旧 worker
+数倒算。跑 D0 正确性和热身，另一次同条件诊断采 CPU 切片。若 D0
+本身装不下，保留
+OOM、内存峰值与预算，只能降低上下文另开对照，原场景记不可行。</li>
+<li>T8 对照 D0/SAFE 4 块，T6 先 2 块 D0/SAFE 或
+D0/已入围候选。每换一档都要测同档 D0。先看同一臂 T6 与 T8 的
+ITL、TTFT、CPU 秒和 runnable 等待，再看各档 g。若 T6
+两臂相似幅度变慢，检查整机 CPU 竞争。只有候选变慢，查 Hash、轮询、reader
+和绑核。S8 对照同 8 核的另一硬件线程，不能靠移出组减轻负载。</li>
+<li><strong>CPU 判据</strong>　对同提示同长度，计算每臂整组 CPU 秒/输出
+token、平均与峰值物理占用、满核时间占比和每票 reader CPU 微秒。以同核 D0
+为分母比较候选，另做 D0 与候选各自的 T6 对 T8 反序对照。计算 (候选 T6 −
+原生 T6) − (候选 T8 − 原生 T8)，若两个长度均为正且 runnable
+等待也升高，优先 X3。若只有 TTFT
+恶化，查分词、首块、批量合页与工作线程竞争。无切片不估实际物理数，但经过核验的硬限制仍可回答“此配置能否在限定核集内运行”。仅
+T8 入围只能说 T8 可行、T6 未通过，需补 7C14T 才能收窄范围。T6
+入围再下探，不把触达数当最小需求。</li>
+<li><strong>B0</strong> 若同长度 D0 跨块最大值/最小值
+&gt;1.05、出现节流、设备占用变化或持续抢占，先封存为干扰层。查祖先配额、NUMA、温度、同胞占用，换安静时段同核重做一次。仍不稳就只作描述，转
+C/D 功能。5% 仅筛查漂移，不能删除慢点。</li>
+<li>另跑两块 probe，真实 token 间隔分首步和后段，按指南的 round09
+步号。测 observed
+输入同步、hash、排队、查表、copy、index、record/query、reclaim、主线程提交、图入口、设备
+wait、步末。算同条 512 后段 g 减前段 g，再看 512 对 256 的 g
+差。跨长度符号不稳优先看同条分段。若 wait 小而 entry 推迟，直接去
+X1；只在后半变慢去 X3；其余先 C/D。X 的优化必须回到同核无探针块。</li>
+</ol>
+<h3>C　目标是下一次前向的必要依赖</h3>
+<ul>
+<li><strong>实现</strong>　内网隔离副本定位 V2
+Sampler、AsyncOutput、run_fullgraph 与 PLE 消费者。沿用
+FULL_DECODE_ONLY/FULL 实际回放。采样后同流只读 t0，下一图打
+entry、首次需要本代槽数据的依赖前 pre、依赖后 post、最后读者与
+end。若依赖在图外，标真实最早等待位置，不能用较晚的消费核扩大窗口。设备环按请求、generation、全局
+token 序和槽关联，批末导出。固定 256 时采样 i=0…254 对前向 i+1，过渡 i=0
+单列，i=255 无下次前向。</li>
+<li><strong>同图参考</strong>　REF
+预满足同一消费路径和控制依赖，在计时前就绪，不在 t0 后同步准备。对照 D0
+及无探针参考的入口、步末和 ITL。每个匹配步
+Wref=pre_ref−t0_ref。若入口在采样前或依赖比采样更早，检查异步排队
+DAG、实际设备执行点，不能重排时间戳硬套工具。若 CPU 必须等 reader
+才提交，在线 pre 只描述被拖慢后的时序。</li>
+<li><strong>真实扰动</strong>　先小图验证合法依赖、代次、超时与清理。分别在供应线程和真实数据放行路径注入
+0/100/250/500/1000/2000 µs 目标延迟，按票平衡随机，每档至少 24
+个稳态步。先 256 步级别短轮，独立新进程保留 150/750 µs
+和拐点两侧新档。用实测放行变化拟合，不用计划 sleep。保持 producer
+依赖在合法时机入队，禁止在图等待后才首次 record。不得重试 07
+挂起方案。不能安全注入就只报已测边界。</li>
+<li><strong>计算</strong>　用同一设备计数域夹住真实放行 [lo,hi]。扣各自
+t0 后比较，另计跨流偏差、stamp 滞后、探针、参考波动和漂移总界
+e。余量区间为 [Wref−(hi−t0)−e, Wref−(lo−t0)+e]。下界 ≥0 确定按时，上界
+&lt;0 确定超窗，跨零不确定。无可靠界写
+unknown。不同钟分开保存，用双向锚定、开中末各 32
+对、独立留出核验映射，校准失败不能相减。设备相对 ticks
+可先独立分析，转换 Host ns 另验。不能以某次最大残差直接当通用上界。</li>
+<li><strong>验证机制</strong>　比较 Δentry、Δpre、Δwait、Δend，均先在本
+run 内取相对时长，再减参考。若 Δentry 随延迟同步增加，去
+X1。入口稳定且小延迟下步末落在零档扰动带，跨界后 wait
+和步末共同增加，独立留出复现才支持局部掩盖。只看到一侧就报单侧范围；误差跨界或无真实放行去
+D/E 做实测配对，窗口留空。禁止将 SSE 差值、ITL 或几组 P50
+相减代替逐票判断。</li>
+</ul>
+<h3>D / E　把提前出口变成真实供数</h3>
+<ol type="1">
+<li><strong>D 通知与存储</strong>　沿用已验证 tap
+的独立锁页环和完成事件。把发布日志尾随改成进程内有界队列，跨进程才用已授权共享环。先对比旧通知和新通知的空任务，逐票核对同一实际采样
+Token、前两项历史、EOS 和全部 16 个行号。分 shape/dtype
+管理环，区分预热与真实请求。工作线程只在事件完成后读，末票/取消时释放，不以未来
+ID 填槽。</li>
+<li>TAP 对 SHADOW 在 T8 下先测 2、4 worker，各 2 反序块。若同核 CPU
+压力高、两档都慢或设备只用一条队列，再回
+1。复用原生持久池，第一轮单活跃票、组内合页、固定对齐缓冲。记录发布、接收、入队、接单、每页发起/完成、回填、核秒、实际
+outstanding、队列长度、背压、短读和全中。用观察者与真值独立对账。相同需求下先剔除不正确或不稳定候选，再按逐票迟到上界、主干
+ITL 尾部、CPU 秒和功耗排序；无时间界按触发到回填 P95/P99
+及主干干扰提名。若冲突保留两档做 F 的小对照。</li>
+<li><strong>E 真实 DDR</strong>　先把同一个运行时请求的 EARLY
+结果交给真实 SAFE 槽，Host 驱动交付仍使用已验证的 sync_ctrl。保留原
+observed 作独立比对和显式诊断回退，禁止重复发读。提前令牌用 (request,
+epoch, token_index, slot, generation)
+关联。计算数据就绪与最早提交两条时间线。记录实际取用
+early、晚到等待、丢弃和旧回调拒绝。只在最后一个消费者完成事件查询为真后回收，未证完成隔离不复用。</li>
+<li><strong>门禁</strong>　先小图覆盖慢生产、取消、池满、超时、旧代污染、错槽哨兵各
+8 次；再整模短回归、真实断连后恢复、长请求、整图 BF16。源分片 Code 与 4
+个 FP32 scale 独立重算，验实际全局行、padding mask、槽中值和每个有效
+BF16 元素，独立 D0
+全量输出。探针捕获正确性独立于性能。多槽仅在实际槽等待突出时做 1/2
+对照，要求读到
+0→1→0、各代完成和旧代拒绝。若自然并未重叠，按单槽报告。</li>
+<li>EARLY 对 SAFE、D0 对 EARLY 各 2 块。若 EARLY 取用率低，先比
+hash_done 与实际接管点、主线程是否继续阻塞读取 observed。若 EARLY
+正确却仍慢，去 X。若提前出口不可靠但原 SAFE 安全，允许走 observed 版
+SSD0 功能对照，必须单独标记对应 SAFE
+基线。缺整图数值或安全证据时不扩大接管，继续 SHADOW、离线 G/L。</li>
+</ol>
+<h3>F　零缓存 SSD 能否被真的消费</h3>
+<ul>
+<li>同一 reader 接口切换 DRAM 和 O_DIRECT 后端。保持
+Hash、调度、内存池、槽、消费核、Scale、KV、核预算相同。SSD0
+关闭行缓存和所有兜底表查找。先小图再隔离整模诊断，先短请求再完整数值与取消门禁，最后无探针配对。若
+Prefill 仍原生，该臂命名为 Decode-only，保留全表时不验净释放。</li>
+<li>证明来源：逐票请求页号与应用字节、成功回填摘要、槽与代次、设备读到的实际行及
+BF16、实际后端命中计数、原生查表次数。全中对照应零读；独立测试文件里人为短读或缺页必须拒绝消费并排空，禁止破坏模型文件。正式计时禁用源分片复读、oracle
+和逐票落盘。</li>
+<li>同块 EARLY/SSD0 和 D0/SSD0 各先 2 块，全对且有价值扩 4
+块。报告首步、稳态、最慢五票及前后 16
+步、确定迟到数、未知、最长连续迟到、ΔTTFT、ΔITL、吞吐和
+CPU。必须双基线实测，不能把两个独立差值相加。</li>
+<li><strong>直接跳转</strong>　若 SSD0
+在两种长度均不慢且按时证据完整，跳过 Decode 扩缓存，直接 G。若相对 EARLY
+不慢但相对 D0 慢，转 X，禁止声称整体无损。若 Host 读完已经迟到，去 H
+区分冷缺失和复用；Host 早但设备晚查 X2。若窗口未知，仍做真实总损失对照和
+G，机制归因 unknown。错误或挂起立即退到 D，不拼凑供数结果。</li>
+</ul>
+<h3
+id="x-每次只改一处优先消除可证瓶颈">X　每次只改一处，优先消除可证瓶颈</h3>
+<table>
+<thead>
+<tr>
+<th>条件</th>
+<th>单变量实验</th>
+<th>去向</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>X1 主线程提交晚</td>
+<td>D0 对 LIFE（仅生命周期，保留 lookup），再比较 SAFE/EARLY。若已有 D2H
+完成结果可安全复用，单独消除同步读。改前后保留 Hash/IDs 对账</td>
+<td>entry 和 ITL 同时改善才保留。否则查调度唤醒和轮询，不删 done
+保护</td>
+</tr>
+<tr>
+<td>X2 设备交付晚</td>
+<td>先同槽 sync_ctrl / consumer_sync，再固定模式测 index 每步写 /
+相同跳过，有余时才补 2×2。检查 copy 完成、跨流依赖、代次</td>
+<td>只降 copy 而 ITL、尾部无改善，回滚。若实际存在槽等待，再验双槽</td>
+</tr>
+<tr>
+<td>X3 CPU 或后程尖峰</td>
+<td>同核 2/4 worker、轮询与有界休眠、共池/拆池依次单改。记录
+GC、锁、调度延迟、CPU 频率、节流与事件池深度。无后台可见性只列相关</td>
+<td>若读更快但挤占主干，优先低核候选；若两个时段均无改善，停止调线程，去
+G/H</td>
+</tr>
+<tr>
+<td>X4 提前量不足、固定冷缺失</td>
+<td>先验证最早合法出口，按组缺页分桶
+0/1–4/5–8/9–15/16，再做同预算热点布局或直接 DDR</td>
+<td>不可通过读取未产生 Token 制造提前。若无可行档，记录全 DDR
+需求及最小失败场景</td>
+</tr>
+</tbody>
+</table>
+<p>每次保留原版作反向验证。不得同时换时钟、线程池、缓存及槽数。候选回到
+E/F 的数值和无探针对照。</p>
+<h3>G / H / L　Prefill 与真实容量</h3>
+<p><strong>L
+无卡时立即执行</strong>　验证原始摘要、准备内网适配与测试、复算原始 CPU
+覆盖、在授权离线数据上比对 hash 和源行。按来源会话冻结 train / tune /
+confirm，短交互、长文、多轮各至少 3
+个独立调参会话，正式确认每场景另备至少 12
+个独立会话，少于此仅探索。样本不足明确缺口，禁止复用同一提示扩分母。预先制定每个场景绝对
+SLA、温度/功耗限制及热身。无新负载时保留已有 pilot 为开发集。按 <a
+href="#GUIDE">指南</a> 跑 CPU 单测、KiB
+回放、生成计划、做故障注入和冷启动容量账。无新可做项就写
+blocked，按资源规则低频检查。</p>
+<p><strong>G 分开测 Prefill</strong>　选短提示、约 8K 边界两侧、真实多
+chunk 和设备可容纳的长文，先固定输出 1 隔离 TTFT，再固定 256/512
+同一请求贯通。每组保留实际调度边界、历史、去重行页、应用字节、首次缺失、提交/完成、消费依赖、CPU
+秒与峰值。首块起点为完整必要输入与历史合法可用时刻；续块比较按需与提前一块，队列限深，记录抢占
+Decode、取消浪费和首步转换。逐块验证所有行、padding、源 scale
+和整模输出。先旁路再接管，不允许把整条提示预先下发的离线结果当在线。算首块与续块各自的暴露等待和主干推迟，回看端到端
+TTFT，不累加重叠耗时。</p>
+<ul>
+<li>首块决定 TTFT
+时优先首块热点常驻和减少页读。续块受限优先合页与提前一块。若预取挤占主干或峰值上涨，缩短队列并回到按需。两个阶段分别跑通再跑同请求全程，不能拼接独立
+run。</li>
+<li><strong>H 缓存</strong>　用真实连续边界先做 0、64、128、256、512 KiB
+和 1、4、16、64、128 MiB 行/页/仅 Decode 更新。看整组零读率、P99
+缺页、连续缺满、首块和续块、跨请求污染。对照组内去重后零档。若只减少均值而整组尾部不动，转
+X4。先对比 0
+和最有希望档，再测相邻较小和较大档。分开清空用户缓存与跨请求保温。绝不将设备热状态称为物理冷
+NAND。</li>
+<li>若全 Code 不能入围，转 MIXED。按冻结训练集选择热点和随机对照，先测
+50% Code 在 SSD，能入围上探 75%、90%、95%、100%，不能入围下探
+25%、10%、0%。首个边界两侧各复验一次，补非单调异常。固定总 DDR
+比静态热页和动态缓存，不假设单调，未测档不推断。范围仅为最大<strong>已测</strong>入围档。</li>
+</ul>
+<h3>J / K　验收与交付</h3>
+<p>固定 KV 与并发组合，去掉完整 Code、副本、Prefill 兜底和计时
+oracle。Scale
+首轮常驻。分开计启动峰值、稳态峰值、DDR、HBM、缓存元数据、页表、锁页缓冲和文件缓存，同一物理页不重复。实测净省
+= 配对基线整机峰值 − 候选整机峰值，跨场景取最小值。不能直接把 A3 的 DDR
+与 HBM 相加外推 SoC。若全 DDR 已满足预定业务，记录无需 SSD 的范围。</p>
+<p>按 <a href="#edge">容量协议</a> 先独立筛选，再冻结候选与留出，AB/BA
+两次以上，同预算分别比 D0 和最优全
+DDR。在会话层重采样，按时段做敏感性复核。严格档要求各场景
+TTFT、TPOT、真实尾延迟、吞吐损失 95% 区间上界均
+≤0，净省为正，并通过正确性、绝对 SLA、功耗与热稳态检查。1%
+单列敏感性。少于一万有效间隔的 P99
+仅作描述，不能把步数当独立会话。缺绝对
+SLA、设备或资源证据时只报代理筛选。若通过，才复用释放空间按 KV
+档增加上下文或并发，复测成功率、吞吐和能耗。否则报告首个失败项、容量范围、已测最低
+CPU 档及下一个可推翻的假设。</p>
+<p>最后按 <a href="#handoff">交班</a>
+保存全部计划、原始成功与失败数据、代码差异、审计、表和可复现命令。排空所有在途票，停止本实验实例，恢复源码和临时模块，核查原服务、端口、残留进程与
+SHA。留存本地与内网快照并校验，私有材料不进公开仓库。</p>
+</section><section id="cpu11"><h1>11 · 推理到底占用多少物理核</h1>
+<p><a href="#execution11">实验排期和分支</a> · <a href="#GUIDE">Agent
+指南</a> · <a href="tools/cpu11.py">CPU 工具</a> · <a
+href="tools/sched11.py">调度转换</a></p>
+<p><strong>目标 SoC 总共 8 个物理核、16 个逻辑 CPU。</strong> 10 的 4
+worker 只说明读线程池宽度。未给服务整组 CPU
+时间、每线程调度切片或有效核集，历史实际物理核数为 unknown。不要从
+workerCPU 的每票中位数乘吞吐，也不要把 16 个任意逻辑 CPU 当作 8 对
+SMT。</p>
+<h2>1　先冻结整套服务的预算</h2>
+<p>使用 Linux 宿主可核验的物理拓扑。A3 只仿照核数和 SMT
+形状，不能仿出目标核的
+IPC、内存系统和功耗。核表须来自同一台机器、同一次启动。虚机只暴露 vCPU
+时标为虚拟拓扑，缺 SMT2 时用 8C8T 降级并标注，不能用 16
+个独立核冒充。所有臂用相同物理核、NUMA
+内存策略、die、配额、线程池设置和服务参数。</p>
+<table>
+<thead>
+<tr>
+<th>代号</th>
+<th>服务上限</th>
+<th>只改变什么</th>
+<th>何时执行</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T8</td>
+<td>8C16T，8 对同核兄弟</td>
+<td>CPU 共用同一池，不给 reader 额外配核</td>
+<td>所有主对照，从进程启动前就限核</td>
+</tr>
+<tr>
+<td>T6</td>
+<td>6C12T，T8 中固定 6 对</td>
+<td>为 OS、Agent 和应用留下 2 个核的情景假设</td>
+<td>D0 和最佳安全候选必测。预留不代表真正独占</td>
+</tr>
+<tr>
+<td>S8</td>
+<td>8C8T，原 8 核各留一线程</td>
+<td>测 SMT 资源敏感性</td>
+<td>T8 有排队、P99 增大或有剩余时间</td>
+</tr>
+<tr>
+<td>S4</td>
+<td>4C8T，原 4 对</td>
+<td>找下限</td>
+<td>仅 T6 已满足业务条件后选做</td>
+</tr>
+<tr>
+<td>拆池</td>
+<td>仍限 T8 或 T6</td>
+<td>将 reader 限同池 1 或 2 个完整核，主干用余下核</td>
+<td>只有共池存在可复现争用时。总核数不变，比较共池和拆池</td>
+</tr>
+</tbody>
+</table>
+<p>整组含 API、模板/分词、调度器、引擎、所有 worker、运行时线程、Host
+Hash、轮询、拷贝、缓存、读盘、sidecar
+及其子进程。UI、客户端压测器和纯外部观察器另计，不能把实际服务代码挪出去。若目标也在本机跑客户端，追加同预算共置对照。内核
+IRQ、softirq、kworker、系统代理与其他任务在池内外分别采样，未能归属则不给整机结论。试验
+cgroup 不能包含旧服务或别人的任务。</p>
+<h3>准备核表</h3>
+<p>先核验隔离资源清单、cpuset、内存节点和 NPU/NVMe 局部性。以下 POOL
+是管理员分配且允许使用的同 NUMA
+在线逻辑核交集，不能由空闲率猜。工具只读，不设置或扩展权限。</p>
+<pre class="bash"><code>lscpu -e=CPU,NODE,SOCKET,CORE,ONLINE &gt; &quot;$OUT/topology.txt&quot;
+cat /proc/self/status | grep -E &#39;Cpus_allowed_list|Mems_allowed_list&#39;
+python3 -B tools/cpu11.py plan &quot;$OUT/T8.json&quot; --pool &quot;${POOL:?approved CPU list}&quot; --cores 8 --smt 2
+python3 -B tools/cpu11.py plan &quot;$OUT/T6.json&quot; --pool &quot;$POOL&quot; --cores 6 --smt 2
+python3 -B tools/cpu11.py plan &quot;$OUT/S8.json&quot; --pool &quot;$POOL&quot; --cores 8 --smt 1
+cat &quot;$OUT/T8.json&quot;</code></pre>
+<p>按 core_cpus_list（兼容
+thread_siblings_list）去重，选择排序靠前的完整核组。人工核对
+groups、socket、NUMA、在线状态和授权范围。若 POOL 含不完整核组，S8
+要改用 T8.json 的 mask 生成，保证物理核完全相同。检查 SMT
+同胞上的外部负载。保留拓扑文件、计划 SHA、CPU
+频率/温度、OMP/MKL/OpenBLAS 和框架绑核变量。T8
+凑不齐时报告可用档位，禁止自行跨 NUMA 拼接。</p>
+<p>由内网启动器在<strong>已有授权的隔离环境</strong>中给本试验专用
+cgroup v2 配置计划 mask（如隔离容器启动参数
+--cpuset-cpus），然后启动整套服务。sidecar
+也放入相同的专用父组。不可修改共享容器、全局 SMT 或其他任务。cpu.max
+只约束带宽，taskset 可能被框架重绑，均不能单独证明物理范围。记录祖先
+cpu.max 和 cpu.stat
+差分、cpuset.mems.effective、cpu.pressure、memory.events，若上级另限额、其他负载共享配额或发生节流，另分层。cgroup
+v1 或缺可见宿主拓扑时可保留诊断，等价约束未经验证就写 unknown。</p>
+<h3>量测和交叉检查</h3>
+<p>CG 指专用服务组在宿主上的真实路径。核查 /proc/PID/cgroup、所有下级
+cgroup.threads 与 /proc/PID/task/TID/status 的
+Cpus_allowed_list，进程树和独立 sidecar
+清单逐一对账。启动后、请求中、结束时查线程，记录短命线程和新子进程。采样期间监测组迁移、cpuset、配额、设备或拓扑变化。只要有服务线程出组、跨界或不明，标
+resources 非
+ok，保留失败证据。快照仅核对两端，不证明全程受限或独占。</p>
+<pre class="bash"><code>python3 -B tools/cpu11.py snap &quot;${CG:?dedicated cgroup}&quot; &quot;$OUT/T8.json&quot; &quot;$OUT/begin.json&quot;
+# 内网 runner 同步执行一个完整请求或固定连续负载，结束后服务仍在
+python3 -B tools/cpu11.py snap &quot;$CG&quot; &quot;$OUT/T8.json&quot; &quot;$OUT/end.json&quot;
+python3 -B tools/cpu11.py report &quot;$OUT/begin.json&quot; &quot;$OUT/end.json&quot; &quot;$OUT/usage.json&quot;</code></pre>
+<p>以上命令用于预检或长时间段。正式接口在同一常驻采集进程预先导入
+tools/cpu11.py，调用 snapshot(Path(CG), layout) 两次并保存，再调
+report(begin,end)。禁止逐 token 拉起
+Python。分别测启动、热身后空闲、整请求、连续稳态。若有同钟服务端标记，按真实开始、首
+token、末 token 切片；客户端首包只作辅证。短 Prefill
+可同负载多次累积。报告原始整组 CPU 秒、墙钟和 CPU ms/输出 token，Prefill
+另报 CPU ms/千输入 token。空闲轮单列，不擅自扣除轮询成本。</p>
+<table>
+<thead>
+<tr>
+<th>问题</th>
+<th>计算和读法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>最多允许跑几个核</td>
+<td>计划和有效集合都核实，按 sibling 组计数。8C16T 是上限</td>
+</tr>
+<tr>
+<td>累计用了多少 CPU</td>
+<td>Δusage_usec / 1e6 为逻辑 CPU 秒，除以墙钟秒得平均逻辑 CPU
+当量。包括子 cgroup，不重复累加父子</td>
+</tr>
+<tr>
+<td>实际跑过几个核</td>
+<td>调度切片中出现的物理核并集 touched_physical，迁移会抬高这个数</td>
+</tr>
+<tr>
+<td>同时用了几个核</td>
+<td>每核把兄弟线程 on-CPU 区间取并集，所有核并集时长之和除以墙钟得
+avg_physical。按墙钟加权求 P95/P99、瞬时峰值、满核时间占比。检查
+peak_logical、SMT 同时运行时间占比</td>
+</tr>
+<tr>
+<td>是否吃紧</td>
+<td>同时看 runnable 等待、PSI、节流、SMT
+竞争、主线程被抢占、服务尾延迟和能耗。核占用不等于算力利用率。只有 1
+个繁忙核心也可能卡主线程</td>
+</tr>
+</tbody>
+</table>
+<p>例子：100 ms 内，核 A 的两个兄弟各跑满前 50 ms，核 B 只跑后 50
+ms。触达 2 个物理核，峰值和平均都为 1 个物理核，平均逻辑 CPU 当量
+1.5。无调度记录时只报预算和逻辑当量，<strong>不能除以 2
+推算物理核</strong>。</p>
+<h3>物理占用还原</h3>
+<p>独立诊断轮使用获准的 sched_switch
+采集或平台已有调度导出。限本试验资源与时间范围，禁止为追踪修改全局权限。确认时钟
+CLOCK_MONOTONIC、无丢事件、起止边界完整，按实际所属关系和 TID
+生命周期过滤。用 <a href="data/r11_oncpu.csv">r11_oncpu.csv</a>
+每行写一段调入至调出区间，含 tid、逻辑
+cpu、start_ns、end_ns。跨边界会裁剪。按 TID 区分 engine
+主线程、Hash、reader、API 等再归因，不能把各角色物理核数直接相加。</p>
+<p>对固定线程的诊断服务，可在开始与结束时各执行一次下列命令，配合线程创建和退出记录核查。若独立进程不在清单内，修正分组并重测。</p>
+<pre class="bash"><code>find &quot;$CG&quot; -name cgroup.threads -exec cat {} + | sort -nu &gt; &quot;$OUT/tids.begin&quot;
+# 诊断窗口结束后写入单独的 tids.end，核对全程成员后设 TIDS 指向清单</code></pre>
+<p>若已有该池完整的 perf 调度档，且全窗口固定 TID 集合，可用以下转换。用
+perf 采集时须选单调钟、仅 sched:sched_switch，采集区间前后留空。TIDS
+是本服务所有 TID
+的空白分隔清单，从专属组及所有子组导出，验证整个区间无增删和复用。仅在允许记录该核池调度事件时使用，原始档留内网。若动态线程有变化改用按生命周期筛过的
+CSV。</p>
+<pre class="bash"><code>perf script -i &quot;$PERF&quot; --ns -F cpu,time,event,trace &gt; &quot;$OUT/switch.txt&quot;
+python3 -B tools/sched11.py &quot;$OUT/begin.json&quot; &quot;$OUT/end.json&quot; &quot;$TIDS&quot; &quot;$OUT/switch.txt&quot; &quot;$OUT/oncpu.csv&quot;
+python3 -B tools/cpu11.py report &quot;$OUT/begin.json&quot; &quot;$OUT/end.json&quot; &quot;$OUT/physical.json&quot; --oncpu &quot;$OUT/oncpu.csv&quot;</code></pre>
+<p>转换器严格要求每个 CPU
+都有窗口前后事件，事件连续，拒绝未识别格式。空闲核没有边界时扩展记录或用独立起止调度快照，不能补假行。核对
+perf 丢失计数及 stderr。工具检查 CPU/TID 重叠、越界和
+trace_minus_accounted_ns。调度逻辑时长与同窗 usage 的差超过 max(总 usage
+的 5%, 2 ms) 则 report 写 accounting_alert 并返回
+2，先查窗口、漏线程、IRQ
+和时钟，暂停引用物理统计。此阈值仅为诊断筛查，差小也需独立完整性证据。未提供切片时
+observed_slices 为 null。带追踪轮与无追踪性能轮分开。</p>
+<p>内核接口参考：<a
+href="https://www.kernel.org/doc/Documentation/ABI/stable/sysfs-devices-system-cpu">CPU
+拓扑</a> · <a
+href="https://docs.kernel.org/admin-guide/cgroup-v2.html">cgroup
+v2</a></p>
 </section><section id="execution10"><h1>执行版 10 ·
 用消费截止点筛选最小 DDR</h1>
+<p>历史计划。最新排期与判断见 <a href="#execution11">11
+分支计划</a>。</p>
 <p><a href="#GUIDE">操作指南</a> · <a href="#implementation09">09
 代码改造</a> · <a href="#tiers">分层目标</a> · <a
 href="round09.html">逐票工作台</a> · <a href="cache.html">缓存回放</a> ·
@@ -997,7 +1733,7 @@ unknown。独立新会话复测后再放大 KV 看长上下文、并发或吞吐
 </ol>
 </section><section id="execution09"><h1>执行版 09 ·
 安全回收、提前取 Token、真实 SSD 旁路</h1>
-<p>本页保留历史设计。后续按 <a href="#execution10">10 计划</a>
+<p>本页保留历史设计。后续按 <a href="#execution11">11 计划</a>
 执行。</p>
 <p><a href="#tiers">分层卸载目标与小缓存扫描</a> · <a
 href="cache.html">最小缓存工作台</a>　固定 NPU 主干。09
@@ -1950,87 +2686,123 @@ HBM。仅对正净释放且全场景通过者，分列最大已测卸载 GiB
 与保守净省最高配置。无入围报 unknown
 或无已测通过档。用新会话确认锁定候选，再单独把释放空间换成
 KV、上下文或并发，复验吞吐与交互时延。</p>
-</section><section id="handoff"><h1>10 交班模板</h1>
-<p>按 <a href="#execution10">10 计划</a>
-交付。明确历史、重新计算和新增实测。主表分列原生、全 DDR、混合、全 Code
-卸载。</p>
-<p><a href="#tiers">分层卸载目标与小缓存扫描</a> · <a
-href="cache.html">最小缓存工作台</a>　固定 NPU 主干。09
-验证安全供数、提前量与旁路，07 验收净释放。</p>
-<p>附训练和留出摘要、缓存字节与策略、Scale 位置、各阶段缺行和页数、整组
-P99、截止不确定与失败数、最小入围缓存及相邻档、整机净释放与 KV
-复测。缺项写 unknown。</p>
-<p>填写结论、证据范围、首个阻塞点和下次能改变决策的试验。每项只写已验证、失败、部分完成、blocked
-或未运行。无数据填 unknown。公开仓库不接收内网原始材料。</p>
+</section><section id="handoff"><h1>11 · 交班模板</h1>
+<p><a href="#execution11">计划</a> · <a href="#cpu11">核预算</a> · <a
+href="#tiers">容量与验收</a></p>
+<p>先写一句已能证实的结论，再写第一个阻塞点和下一条改变决定的试验。状态只用已验证、失败、部分完成、blocked、未运行。缺数据写
+unknown。分别填写截至 24 h、48 h、72 h 或提前收尾的增量，不重复计入 10
+的样本。</p>
 <table>
 <thead>
 <tr>
-<th>优先任务</th>
-<th>本轮状态</th>
+<th>任务</th>
+<th>状态与适用范围</th>
 <th>计划 / 有效 / 失败</th>
-<th>命令、原始证据与 JSON</th>
-<th>判断及下一动作</th>
+<th>原始文件、命令、SHA</th>
+<th>判断依据 → 下一分支</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>R0 会话票数及两组旁路首步/稳态复算</td>
+<td>A 拓扑、整组限制与物理占用</td>
 <td></td>
 <td></td>
 <td></td>
 <td></td>
 </tr>
 <tr>
-<td>W 新 Token 出口、注入拐点、误差与未知比例</td>
+<td>B D0/SAFE 同核对照和首步、前后段</td>
 <td></td>
 <td></td>
 <td></td>
 <td></td>
 </tr>
 <tr>
-<td>S 真实槽轮换、在飞交集、取消排空与 SSD BF16</td>
+<td>C 真实依赖、设备夹逼、注入与误差</td>
 <td></td>
 <td></td>
 <td></td>
 <td></td>
 </tr>
 <tr>
-<td>I 通知、队列、真实页读、交付与主干干扰</td>
+<td>D 提前 Token 到原生池、2/4 worker 与主干干扰</td>
 <td></td>
 <td></td>
 <td></td>
 <td></td>
 </tr>
 <tr>
-<td>SAFE 完整功能及 D0/SAFE 配对</td>
+<td>E EARLY DDR 真实消费、取消和代次</td>
 <td></td>
 <td></td>
 <td></td>
 <td></td>
 </tr>
 <tr>
-<td>256/512 增量差及同请求前后段</td>
+<td>F 零缓存 SSD 对同路径 DDR、原生</td>
 <td></td>
 <td></td>
 <td></td>
 <td></td>
 </tr>
 <tr>
-<td>首次异常段、反向移除、EARLY 与注入</td>
+<td>X 单变量反向移除、回归和保留版本</td>
 <td></td>
 <td></td>
 <td></td>
 <td></td>
 </tr>
 <tr>
-<td>DIRECT、MIXED、首块 / 续块 / Decode</td>
+<td>G 首块、续块、转换与同请求 Decode</td>
 <td></td>
 <td></td>
 <td></td>
 <td></td>
 </tr>
 <tr>
-<td>实际峰值、性能边界和 KV 收益</td>
+<td>H/L KiB 回放、在线热页与行缓存</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>J 去副本、物理净省、KV 和业务复验</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>K 快照、排空、还原与健康</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>每个候选每个场景一行。分别列出 T8、T6、降级场景和两种基线。CPU
+秒含服务与所有子组，注明是否包含独立读进程、IRQ
+与外部观察器。附有效核表、首尾快照、调度覆盖和异常。报告触达、平均、P95、峰值实际物理核和逻辑
+CPU 当量，缺调度时不能填物理实测。</p>
+<table>
+<thead>
+<tr>
+<th>场景 / 臂 / 核形状</th>
+<th>CPU 秒与核占用</th>
+<th>TTFT / ITL / P99 / 吞吐</th>
+<th>真实消费票 / 计划</th>
+<th>确定迟到 / 不确定 / 未知 / 失败</th>
+<th>DDR / HBM 峰值和净省</th>
+<th>业务结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+<td></td>
 <td></td>
 <td></td>
 <td></td>
@@ -2039,12 +2811,11 @@ P99、截止不确定与失败数、最小入围缓存及相邻档、整机净�
 </tbody>
 </table>
 <ul>
-<li>W/S/I
-未做的各列技术或资源原因、已尝试的最小路径、缺少的输入和解除条件。禁止把只写好代码计作已上卡。</li>
-<li>每次记录窗口、版本和补丁摘要、设备与配置、路径证明、热身、顺序、时钟与误差、计数器范围、原始日志和审计报告。</li>
-<li>失败记录按
-run、request、step、generation、预期与实际、首个不符点、回退或隔离处理排列。保留晚到、错读和超时样本。</li>
-<li>恢复检查包括残留进程、在途票、隔离目录、源码哈希、原服务健康。未操作项注明未触碰。</li>
+<li>分开冷启动、热身、稳态、旁路、模型消费、探针和无探针。附训练/调参/独立留出摘要、首次缺失、组缺页、最长迟到串、最慢五步及证据。标清工作负载、时段、核与设备、版本、实际路径、单位和误差。</li>
+<li>给出最大已测入围卸载量、全 Code 最小已测缓存、相邻失败档、Scale
+位置、保守净省最高档。缺任一阶段或仍有全表副本，不报容量收益。退化和不确定都不能冒充持平。</li>
+<li>给出每次失败的
+run、请求、步、代次、首个不符点、隔离回退、新尝试与旧记录。列出中断和补跑，保留原始顺序。写明排空、源码/模块恢复、残留进程与原服务健康，私有证据只存内网。</li>
 </ul>
 </section><section id="edge"><h1>执行版 07 · 单 die 的
 DDR 与 SSD 容量实验</h1>
@@ -2052,7 +2823,7 @@ DDR 与 SSD 容量实验</h1>
 href="cache.html">最小缓存工作台</a>　固定 NPU 主干。09
 验证安全供数、提前量与旁路，07 验收净释放。</p>
 <p>当前优先级和 O2 路径见 <a href="#GUIDE">使用指南</a> 和 <a
-href="#execution10">10
+href="#execution11">11
 专项实验</a>。本页保留数据合同、时间线和容量验收。</p>
 <p><a href="#README">进度</a> · <a href="edge.html">离线工作台</a> · <a
 href="workbench.html">推理资源建模</a> · <a href="#a2">A2 设备锚点</a> ·

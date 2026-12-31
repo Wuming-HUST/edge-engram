@@ -28,7 +28,7 @@ def records(path, schema):
             yield row
 
 
-def boundaries(path):
+def boundaries(path, decode_only=False):
     seen, requests = set(), set()
     trace = prev = last_step = last_phase = None
     for g in records(path, 'boundaries'):
@@ -41,13 +41,15 @@ def boundaries(path):
             raise ValueError(f'mixed trace or duplicate group: {key}')
         seen.add(key)
         if req != prev:
-            if req in requests or phase != 'first':
-                raise ValueError(f'expected contiguous BS1 request from first: {req}')
+            if req in requests or phase != ('decode' if decode_only else 'first'):
+                raise ValueError(f'expected contiguous BS1 request with correct initial phase: {req}')
             requests.add(req)
             last_step = -1
         elif phase not in ('next', 'decode') or (last_phase == 'decode' and phase != 'decode'):
             raise ValueError(f'bad phase sequence at {key}')
         n, step = int(g['tokens']), int(g['step'])
+        if decode_only and (phase != 'decode' or step != last_step+1):
+            raise ValueError('decode-only requires consecutive D groups from step 0')
         if n < 1 or step <= last_step or (phase == 'decode' and n != 1):
             raise ValueError(f'bad tokens or step at {key}')
         prev, last_step, last_phase = req, step, phase
@@ -58,7 +60,7 @@ def boundaries(path):
 
 def grouped(args):
     with open(args.trace) as stream:
-        for g in boundaries(args.boundaries):
+        for g in boundaries(args.boundaries, getattr(args, 'decode_only', False)):
             phase = 'D' if g['phase'] == 'decode' else 'P'
             count = int(g['tokens'])
             size = args.split or count

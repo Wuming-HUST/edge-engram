@@ -35,7 +35,7 @@ small{font-size:13px;color:#526d7b}summary{cursor:pointer}#compare{margin-top:12
 <script>
 const sample=/*SAMPLE*/
 const el=id=>document.getElementById(id), mib=2**20
-const labels={row:'行 LRU',page:'整页 LRU',hybrid:'固定热点 + 行 LRU',decode:'仅 Decode 更新 LRU',first:'Prefill 首块',next:'Prefill 续块',decodePhase:'Decode',code:'Code · Scale 常驻',packed:'Code + Scale 合包'}
+const labels={row:'行 LRU',page:'整页 LRU',hybrid:'固定热点 + 行 LRU',decode:'仅 Decode 更新 LRU',transition:'首个 Decode（无 Prefill）',first:'Prefill 首块',next:'Prefill 续块',decodePhase:'Decode',code:'Code · Scale 常驻',packed:'Code + Scale 合包'}
 const number=n=>Number.isSafeInteger(n)&&n>=0
 const fmt=n=>n.toFixed(2), pct=(n,d)=>fmt(100*n/d)+'%'
 const escapeText=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -44,7 +44,7 @@ function table(head,body){
 }
 let rows=[]
 function load(data){
- const allowed={phase:['first','next','decode'],layout:['code','packed'],policy:['row','page','hybrid','decode']}
+ const allowed={phase:['first','next','transition','decode'],layout:['code','packed'],policy:['row','page','hybrid','decode']}
  const seen=new Set()
  if(data.schema!=='cache-1'||!['synthetic','address'].includes(data.source)||typeof data.trace!=='string'||!Array.isArray(data.rows)||!data.rows.length)throw Error('需要 cache-1 回放报告')
  for(const r of data.rows){
@@ -60,7 +60,7 @@ function load(data){
     r.fixed_scale!==base.fixed_scale||r.p99_pages>r.max_pages)throw Error('缺零缓存基线或各档统计不一致')
  }
  rows=data.rows
- el('source').textContent=data.source==='synthetic'?'合成示例 · 不代表设备表现':'离线地址回放 · '+data.trace.slice(0,12)
+ el('source').textContent=data.source==='synthetic'?'合成示例 · 不代表设备表现':(data.decode_only?'纯 Decode 回放 · ':'离线地址回放 · ')+data.trace.slice(0,12)
  for(const k of Object.keys(allowed)){
   const opts=[...new Set(rows.map(r=>r[k]))]
   el(k).replaceChildren(...opts.map(v=>new Option(labels[k==='phase'&&v==='decode'?'decodePhase':v],v)))
